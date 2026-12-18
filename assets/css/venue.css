@@ -212,6 +212,9 @@ button.pl-btn{font-family:inherit;font-size:inherit}
 
 /* Шапка: элементы меню — Roboto Slab полужирным, как на сайте. */
 .pl-header-link{font-family:'Roboto Slab',Georgia,serif;font-weight:600}
+/* --muted (#888) в светлой теме слишком бледный для навигации. */
+.pl-header-link{color:#555}
+[data-theme="dark"] .pl-header-link{color:#c9c9d4}
 .pl-logo__text{font-family:'Roboto Slab',Georgia,serif;font-weight:700}
 
 /* Ссылки в описании — как на сайте: pl-link + dashed-подчёркивание. */

@@ -206,6 +206,7 @@ async function setTheme(t) {
   const resp = await api(`/venue/${PLACE_SLUG}/manage/place/`, {
     method: 'PATCH', body: { miniapp_theme: t },
   });
+  if (resp.ok) clearDataCache();
   if (resp.ok && resp.data) state.venue = resp.data;
   else toast('Не удалось сохранить тему');
 }
@@ -307,10 +308,36 @@ function allEvents() { return [...state.upcoming, ...state.past]; }
 
 /* ---------- афиша ---------- */
 
+/* Кэш публичных данных на 2 минуты: афиша и карточка клуба не меняются
+   каждую секунду, а API иногда подтормаживает. После любых изменений
+   из админки кэш сбрасывается (clearDataCache). */
+const DATA_CACHE_TTL = 120000;
+async function apiCached(path) {
+  const key = 'da_cache_' + path;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && Date.now() - o.ts < DATA_CACHE_TTL) return o.res;
+    }
+  } catch (e) {}
+  const res = await api(path);
+  try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), res })); } catch (e) {}
+  return res;
+}
+function clearDataCache() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('da_cache_')) localStorage.removeItem(k);
+    }
+  } catch (e) {}
+}
+
 async function loadAfisha() {
   const [up, past] = await Promise.all([
-    api(`/venue/${PLACE_SLUG}/events/?scope=upcoming&limit=100`),
-    api(`/venue/${PLACE_SLUG}/events/?scope=past&limit=100`),
+    apiCached(`/venue/${PLACE_SLUG}/events/?scope=upcoming&limit=100`),
+    apiCached(`/venue/${PLACE_SLUG}/events/?scope=past&limit=100`),
   ]);
   // Нормализуем в формат карточек vkminiapp_new (slug, main_image, offers…)
   state.upcoming = (up.ok ? (up.data.results || []) : []).map(normalizeApiConcertLight);
@@ -475,7 +502,7 @@ function initVenueMap() {
 }
 
 async function loadVenue() {
-  const resp = await api(`/venue/${PLACE_SLUG}/`);
+  const resp = await apiCached(`/venue/${PLACE_SLUG}/`);
   if (resp.ok && resp.data) {
     state.venue = resp.data;
     // Тема — серверная (Place.miniapp_theme), единая для всех пользователей;
@@ -683,6 +710,7 @@ async function deleteEvent(id) {
   const resp = await api(`/venue/${PLACE_SLUG}/manage/events/${id}/`, { method: 'DELETE' });
   if (resp.ok) {
     toast(resp.data?.unpublished ? 'Скрыт с публикации' : 'Концерт удалён');
+    clearDataCache();
     await Promise.all([loadAdminEvents(), loadAfisha(), loadVenue()]);
   } else {
     toast('Ошибка удаления');
@@ -749,6 +777,7 @@ async function submitEventForm(ev, id) {
   }
   showTab('login');
   toast(id ? 'Сохранено' : 'Концерт создан');
+  clearDataCache();
   await Promise.all([loadAdminEvents(), loadAfisha(), loadVenue()]);
 }
 
@@ -797,6 +826,7 @@ async function submitPlaceForm(ev) {
     return;
   }
   if (resp.data) { state.venue = resp.data; applyVenueTitle(); }
+  clearDataCache();
   closeFormSheets();
   mapInited = false;
   toast('Сохранено');
