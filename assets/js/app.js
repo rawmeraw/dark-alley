@@ -12,6 +12,9 @@ const API = new URLSearchParams(location.search).get('api') || 'https://permlive
 const PLACE_SLUG = 'dark_alley';
 const VENUE_NAME = 'Тёмная Аллея';
 const TOKEN_KEY = 'dark_alley_token';
+// Как на сайте и в vkminiapp_new: слайдер — не больше 10 карточек,
+// остальные предстоящие уходят в таймлайн «Вся афиша».
+const SLIDER_LIMIT = 10;
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -190,14 +193,58 @@ async function loadAfisha() {
   state.upcoming = up.ok ? (up.data.results || []) : [];
   state.past = past.ok ? (past.data.results || []) : [];
 
-  renderSlider('upcoming-row', state.upcoming);
-  renderSlider('past-row', state.past);
+  renderSlider('upcoming-row', state.upcoming.slice(0, SLIDER_LIMIT));
+  renderSlider('past-row', state.past.slice(0, SLIDER_LIMIT));
+  renderTimeline(state.upcoming.slice(SLIDER_LIMIT));
   const hasAny = state.upcoming.length || state.past.length;
   $('#afisha-empty').style.display = hasAny ? 'none' : '';
   $('#afisha-upcoming').style.display = state.upcoming.length ? '' : 'none';
   $('#afisha-past').style.display = state.past.length ? '' : 'none';
 
   renderMapNext();
+}
+
+/* Таймлайн предстоящих сверх слайдера — разметка строк как на сайте
+   (.schedule-day/.schedule-event), клик открывает шторку события. */
+function renderTimeline(events) {
+  const wrap = $('#afisha-timeline');
+  const box = $('#concert-container');
+  if (!wrap || !box) return;
+  if (!events.length) { wrap.style.display = 'none'; box.innerHTML = ''; return; }
+  wrap.style.display = '';
+
+  const todayISO = toISO(new Date());
+  const tmr = parseISO(todayISO); tmr.setDate(tmr.getDate() + 1);
+  const tmrISO = toISO(tmr);
+
+  const groups = {};
+  events.forEach(c => { (groups[c.date] = groups[c.date] || []).push(c); });
+
+  box.innerHTML = Object.keys(groups).sort().map(date => {
+    const isToday = date === todayISO, isTomorrow = date === tmrISO;
+    const d = parseISO(date);
+    const label = isToday ? 'Сегодня'
+      : isTomorrow ? 'Завтра'
+      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const rows = groups[date]
+      .slice()
+      .sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')))
+      .map(c => {
+        const meta = [c.place?.name, c.tags?.[0]?.name, fmtPrice(c)].filter(Boolean).join(' › ');
+        return `<div class="schedule-event" data-id="${c.id}">
+          <span class="schedule-time">${esc((c.time || '').slice(0, 5))}</span>
+          <span class="schedule-title">${esc(c.title)}${c.is_cancelled ? ' <span class="venue-flag venue-flag--off">отменён</span>' : ''}</span>
+          <span class="schedule-details">${esc(meta)}</span>
+        </div>`;
+      }).join('');
+    return `<div class="schedule-day" data-date="${esc(date)}">
+      <div class="schedule-day-title"><i class="fa-solid fa-calendar"></i> ${esc(label)}</div>
+      <div class="schedule-day-events">${rows}</div>
+    </div>`;
+  }).join('');
+
+  box.querySelectorAll('.schedule-event').forEach(row =>
+    row.addEventListener('click', () => openEventSheet(Number(row.dataset.id))));
 }
 
 function renderMapNext() {
