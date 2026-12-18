@@ -762,7 +762,7 @@ function normalizeApiConcertLight(c){
     bg_color: bg, main_image: img, price: normalizePrice(c.price),
     ticket_vendor: c.ticket_vendor || '',
     cached_rating: String(c.cached_rating||c.rating||c.display_rating||'3.0'), display_rating: String(c.display_rating||c.rating||c.cached_rating||'3.0'),
-    is_paid: !!c.is_paid, tickets:c.tickets||'', tags: c.tags||[], description:'',
+    is_paid: !!c.is_paid, tickets:c.tickets||'', tags: c.tags||[], description:c.description||'',
     is_sold_out: !!c.is_sold_out, is_cancelled: !!c.is_cancelled,
     is_pushkin_card: !!c.is_pushkin_card,
     likes_total: Number(c.likes_total||0),
