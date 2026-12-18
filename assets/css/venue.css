@@ -319,8 +319,14 @@ button.pl-btn{font-family:inherit;font-size:inherit}
 [data-theme="dark"] .detail__performer:not(.detail__performer--colored) .detail__performer-style{color:#9a9aa5}
 [data-theme="dark"] .detail__performer--colored .detail__performer-name{color:#222}
 [data-theme="dark"] .detail__performer--colored .detail__performer-style{color:#666}
-[data-theme="dark"] .detail__desc a,[data-theme="dark"] .venue-about__desc a{color:#8fb4e8;text-decoration-color:rgba(255,255,255,.35)}
-[data-theme="dark"] .detail__desc a:hover,[data-theme="dark"] .venue-about__desc a:hover{color:#c3d6f5;text-decoration-color:rgba(255,255,255,.6)}
+[data-theme="dark"] .detail__desc a,[data-theme="dark"] .venue-about__desc a{color:#8fb4e8;text-decoration-color:currentColor}
+[data-theme="dark"] .detail__desc a:hover,[data-theme="dark"] .venue-about__desc a:hover{color:#c3d6f5}
+/* В тёмной теме пунктир ссылок в админке — в цвет текста, иначе
+   тёмный dash на тёмном фоне не виден. */
+[data-theme="dark"] .venue-admin-event--link .venue-admin-event__title,
+[data-theme="dark"] .venue-admin-event--draft .venue-admin-event__title{text-decoration-color:currentColor}
+[data-theme="dark"] .venue-admin-event--link:hover .venue-admin-event__title,
+[data-theme="dark"] .venue-admin-event--draft:hover .venue-admin-event__title{text-decoration-color:currentColor}
 [data-theme="dark"] .detail__skeleton{color:#9a9aa5}
 
 /* Заголовки секций вне слайдеров (таймлайн, «Войти», форма) —
