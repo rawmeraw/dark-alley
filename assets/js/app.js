@@ -463,7 +463,7 @@ function renderAbout() {
       ${v.lat != null ? `<a class="venue-about__btn venue-about__btn--route" href="https://yandex.ru/maps/?rtext=~${v.lat},${v.lng}&rtt=auto" target="_blank" rel="noopener"><i class="fas fa-diamond-turn-right"></i> Маршрут</a>` : ''}
       ${vk ? `<a class="venue-about__btn venue-about__btn--vk" href="${esc(vk)}" target="_blank" rel="noopener"><i class="fab fa-vk"></i> ВКонтакте</a>` : ''}
     </div>
-    ${v.description ? `<div class="venue-about__desc">${esc(v.description)}</div>` : ''}`;
+    ${v.description ? `<div class="venue-about__desc">${linkify(v.description)}</div>` : ''}`;
 }
 
 let mapInited = false;
@@ -1482,7 +1482,7 @@ function renderDetail(c, isFull){
     ${bandsHTML}
     <div class="detail__actions">
       ${routeHref? `<a class="pl-btn detail-route--yandex" href="${routeHref}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> Маршрут</a>`:''}
-      <button class="pl-btn pl-btn--secondary" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
+      <button class="pl-btn detail-route--yandex" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
     </div>
     ${descHTML? `<div class="detail__desc">${descHTML}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
     ${othersHTML}

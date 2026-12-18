@@ -188,11 +188,11 @@
 .pl-logo__text{font-family:'Roboto Slab',Georgia,serif;font-weight:700}
 
 /* Ссылки в описании — как на сайте: pl-link + dashed-подчёркивание. */
-.detail__desc a{
+.detail__desc a,.venue-about__desc a{
   color:var(--pl-link,#555);text-decoration:underline;text-decoration-style:dashed;
   text-decoration-color:rgba(0,0,0,.35);text-underline-offset:3px;
 }
-.detail__desc a:hover{color:#333;text-decoration-color:rgba(0,0,0,.7)}
+.detail__desc a:hover,.venue-about__desc a:hover{color:#333;text-decoration-color:rgba(0,0,0,.7)}
 
 /* Бейдж рейтинга всегда на светлом фоне (белый/жёлтый) — цвет текста
    фиксированный, иначе в тёмной теме наследуется --dark и сливается. */
@@ -285,8 +285,8 @@
 [data-theme="dark"] .detail__performer:not(.detail__performer--colored) .detail__performer-style{color:#9a9aa5}
 [data-theme="dark"] .detail__performer--colored .detail__performer-name{color:#222}
 [data-theme="dark"] .detail__performer--colored .detail__performer-style{color:#666}
-[data-theme="dark"] .detail__desc a{color:#8fb4e8;text-decoration-color:rgba(255,255,255,.35)}
-[data-theme="dark"] .detail__desc a:hover{color:#c3d6f5;text-decoration-color:rgba(255,255,255,.6)}
+[data-theme="dark"] .detail__desc a,[data-theme="dark"] .venue-about__desc a{color:#8fb4e8;text-decoration-color:rgba(255,255,255,.35)}
+[data-theme="dark"] .detail__desc a:hover,[data-theme="dark"] .venue-about__desc a:hover{color:#c3d6f5;text-decoration-color:rgba(255,255,255,.6)}
 [data-theme="dark"] .detail__skeleton{color:#9a9aa5}
 
 /* Заголовки секций вне слайдеров (таймлайн, «Войти», форма) —
