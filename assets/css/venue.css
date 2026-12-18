@@ -72,6 +72,15 @@
   content:'';position:absolute;left:8px;bottom:8px;width:160px;height:36px;
   background:rgba(255,255,255,.88);border-radius:8px;pointer-events:none;z-index:6;
 }
+/* Контролы ymaps3 (зум, «Открыть Яндекс Карты») должны оставаться
+   светлыми — карта всегда light, а ui-theme может подхватить
+   prefers-color-scheme и стать тёмным с белым текстом. */
+#venue-map .ymaps3--control-button,
+#venue-map .ymaps3--button{
+  background:#fff !important;color:#222 !important;
+}
+#venue-map .ymaps3--control-button:hover,
+#venue-map .ymaps3--button:hover{background:#f2f2f4 !important}
 #afisha-map{margin-top:20px}
 .venue-add-plus{transform:translateY(2px)}
 .venue-map-card{

@@ -460,7 +460,7 @@ function renderAbout() {
       </div>
     </div>
     <div class="venue-about__actions">
-      ${v.phone ? `<a class="venue-about__btn venue-about__btn--phone" href="tel:${esc(v.phone.replace(/[^\d+]/g, ''))}"><i class="fas fa-phone"></i> ${esc(v.phone)}</a>` : ''}
+      ${v.phone ? `<a class="venue-about__btn venue-about__btn--phone" href="tel:${esc(v.phone.replace(/[^\d+]/g, ''))}"><i class="fas fa-phone"></i> Позвонить</a>` : ''}
       ${v.lat != null ? `<a class="venue-about__btn venue-about__btn--route" href="https://yandex.ru/maps/?rtext=~${v.lat},${v.lng}&rtt=auto" target="_blank" rel="noopener"><i class="fas fa-diamond-turn-right"></i> Маршрут</a>` : ''}
       ${vk ? `<a class="venue-about__btn venue-about__btn--vk" href="${esc(vk)}" target="_blank" rel="noopener"><i class="fab fa-vk"></i> ВКонтакте</a>` : ''}
     </div>
@@ -621,7 +621,9 @@ function bindAdminRows(box) {
   box.querySelectorAll('.venue-admin-event--link, .venue-admin-event--draft').forEach(row => {
     if (row.dataset.bound) return;
     row.dataset.bound = '1';
-    const open = () => {
+    const open = e => {
+      // Клики по кнопкам строки (редактировать/удалить) не открывают деталку.
+      if (e && e.target && e.target.closest && e.target.closest('.venue-admin-event__btns')) return;
       // Неопубликованный — публичной страницы нет, открываем форму
       // (там же галочка «Опубликовано»).
       if (row.dataset.unpublished) { openEventForm(Number(row.dataset.id)); return; }
@@ -1796,6 +1798,8 @@ document.addEventListener('click', function(e){
   applyTheme(state.theme);
   setNameMode(state.nameMode);
   wireDetailNav();
+  // Ник из кэша — сразу, не дожидаясь checkManager (он может висеть).
+  updateHeaderAuth();
   await Promise.all([loadVenue(), loadAfisha()]);
   // VK-инициализацию не ждём: вне клиента VK bridge.send может висеть,
   // и тогда checkManager ниже никогда не выполнится.
