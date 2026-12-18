@@ -1,0 +1,122 @@
+/* Стили мини-приложения одной площадки (Тёмная Аллея).
+   Базовая тема и карточки — из style.css сайта. */
+
+:root{
+  --pl-ink:#222;
+  --pl-muted:#777;
+  --pl-red:#e14425;
+}
+
+.pl-footer.venue-footer{
+  padding:18px 16px calc(90px + var(--vk-safe-bottom,0px));
+  text-align:center;
+  color:var(--pl-muted);
+  font-size:12.5px;
+  line-height:1.6;
+}
+.venue-footer p{margin:0}
+.venue-footer a{color:var(--pl-red);text-decoration:none}
+
+/* --- пустые состояния --- */
+.venue-empty{
+  text-align:center;color:var(--pl-muted);padding:48px 16px;font-size:15px;
+}
+.venue-empty i{font-size:34px;display:block;margin-bottom:12px;color:#ccc}
+
+/* --- вкладка «О клубе» --- */
+.venue-about{padding:8px 0 24px}
+.venue-about__head{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.venue-about__avatar{
+  width:76px;height:76px;border-radius:16px;object-fit:cover;flex:none;
+  background:#f0ece6;
+}
+.venue-about__avatar--empty{
+  display:flex;align-items:center;justify-content:center;font-size:30px;color:#bbb;
+}
+.venue-about__name{font-family:'Cakra','Roboto Slab',Arial,sans-serif;font-size:22px;font-weight:700;color:var(--pl-ink);margin:0 0 4px}
+.venue-about__addr{color:var(--pl-muted);font-size:14px}
+.venue-about__actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.venue-about__desc{
+  white-space:pre-line;font-size:15px;line-height:1.6;color:var(--pl-ink);
+  background:#fff;border-radius:16px;padding:16px;
+  box-shadow:0 1px 4px rgba(0,0,0,.05);
+}
+.venue-about__stats{display:flex;gap:10px;margin:14px 0}
+.venue-about__stat{
+  flex:1;background:#fff;border-radius:14px;padding:12px;text-align:center;
+  box-shadow:0 1px 4px rgba(0,0,0,.05);
+}
+.venue-about__stat b{display:block;font-size:20px;color:var(--pl-red)}
+.venue-about__stat span{font-size:12px;color:var(--pl-muted)}
+
+/* --- карта --- */
+.venue-map{height:min(58vh,420px);min-height:280px;border-radius:16px;overflow:hidden;margin:8px 0 12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.venue-map-card{
+  background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;
+  box-shadow:0 1px 4px rgba(0,0,0,.06);font-size:14px;
+}
+.venue-map-card__title{font-weight:700;margin:0 0 4px}
+.venue-map-card__addr{color:var(--pl-muted);margin:0 0 10px}
+.venue-map-next__row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0ede8}
+.venue-map-next__row:last-child{border-bottom:0}
+.venue-map-next__date{flex:none;width:52px;text-align:center;background:#f6f2ec;border-radius:10px;padding:6px 4px;font-size:12px;color:var(--pl-muted)}
+.venue-map-next__date b{display:block;font-size:15px;color:var(--pl-ink)}
+.venue-map-next__title{font-weight:600;font-size:14px;color:var(--pl-ink)}
+.venue-map-next__meta{font-size:12px;color:var(--pl-muted)}
+
+/* --- карточка события в sheet --- */
+.venue-sheet-img{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin-bottom:12px}
+.venue-sheet-img--empty{height:120px;border-radius:14px;background:#f0ece6;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:34px;margin-bottom:12px}
+.venue-sheet-title{font-family:'Cakra','Roboto Slab',Arial,sans-serif;font-size:20px;font-weight:700;margin:0 0 6px}
+.venue-sheet-meta{color:var(--pl-muted);font-size:14px;margin-bottom:10px}
+.venue-sheet-price{font-weight:700;color:var(--pl-red);margin-bottom:10px}
+.venue-sheet-desc{white-space:pre-line;font-size:14.5px;line-height:1.6;margin-bottom:14px}
+.venue-sheet-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* --- админка --- */
+.venue-admin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.venue-admin-actions{display:flex;gap:6px}
+.venue-admin-login{max-width:420px;margin:0 auto;padding-top:16px}
+.venue-hint{color:var(--pl-muted);font-size:13.5px;margin-bottom:14px}
+.venue-admin-event{
+  display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;
+  padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.05);
+}
+.venue-admin-event__thumb{
+  width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;background:#f0ece6;
+  display:flex;align-items:center;justify-content:center;color:#bbb;
+}
+.venue-admin-event__info{flex:1;min-width:0}
+.venue-admin-event__title{font-weight:600;font-size:14.5px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.venue-admin-event__meta{font-size:12.5px;color:var(--pl-muted)}
+.venue-admin-event__flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.venue-flag{font-size:10.5px;border-radius:8px;padding:2px 7px;background:#f0ece6;color:var(--pl-muted)}
+.venue-flag--off{background:#fdecea;color:var(--pl-red)}
+.venue-admin-event__btns{display:flex;gap:4px;flex:none}
+.venue-icon-btn{
+  width:34px;height:34px;border-radius:10px;border:0;background:#f6f2ec;color:var(--pl-muted);
+  cursor:pointer;font-size:14px;
+}
+.venue-icon-btn--danger{color:#c0392b}
+
+/* --- формы --- */
+.venue-form-sheet{max-height:88vh}
+.venue-form{display:flex;flex-direction:column;gap:12px;padding:4px 2px 8px}
+.venue-form label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--pl-ink)}
+.venue-form input[type=text],.venue-form input[type=password],.venue-form input[type=date],
+.venue-form input[type=time],.venue-form input[type=number],.venue-form textarea{
+  padding:10px 12px;border:1px solid #e2ddd4;border-radius:10px;font-size:14px;font-family:inherit;
+  background:#fff;color:var(--pl-ink);
+}
+.venue-form textarea{min-height:110px;resize:vertical}
+.venue-form .venue-form-row{display:flex;gap:8px}
+.venue-form .venue-form-row label{flex:1}
+.venue-form-check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;cursor:pointer}
+.venue-form-check input{width:18px;height:18px;accent-color:var(--pl-red)}
+.venue-form-error{color:#c0392b;font-size:13px;margin:0}
+.venue-form-ok{color:#2e7d32;font-size:13px;margin:0}
+
+@media(min-width:768px){
+  .venue-about{max-width:640px;margin:0 auto}
+  .venue-admin-login,.venue-admin-head + #admin-events{max-width:640px}
+}

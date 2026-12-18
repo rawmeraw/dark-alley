@@ -1,0 +1,772 @@
+/* Permlive VK Mini App — style as permlive.ru 2026 */
+/* Шрифты — как на сайте (static/css/style.css): Cakra дисплейный,
+   Roboto Slab текстовый. Файлы лежат в assets/fonts/. */
+@font-face {
+  font-family: 'Cakra';
+  src: url('../fonts/Cakra-Normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto Slab';
+  src: url('../fonts/RobotoSlab-cyrillic.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Roboto Slab';
+  src: url('../fonts/RobotoSlab-latin.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Roboto Slab';
+  src: url('../fonts/RobotoSlab-latinext.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root{
+  --red:#e14425;
+  --red2:#ff6b35;
+  --dark:#222;
+  --muted:#888;
+  --bg:#fff;
+  --card-radius:20px;
+  --header-h:64px;
+  --tabbar-h:56px;
+  --vk-inset-top:0px;
+  --vk-inset-bottom:0px;
+  /* Безопасные отступы: VK-инсеты или системный safe-area (что больше).
+     Бары должны перекрывать эти зоны фоном, а не отступать от них —
+     иначе скроллящийся контент просвечивает над хедером и под футером. */
+  --vk-safe-top:max(var(--vk-inset-top), env(safe-area-inset-top, 0px));
+  --vk-safe-bottom:max(var(--vk-inset-bottom), env(safe-area-inset-bottom, 0px));
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--dark);font-family:'Roboto Slab',Georgia,serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--red)}
+.concert-card:hover{color:inherit !important}
+.concert-card:hover .card-title{color:inherit !important}
+#view-feed a:hover{color:inherit}
+#view-feed .schedule-title:hover{color:var(--red) !important}
+html{overflow-y:auto;overflow-x:hidden}
+body{overflow-x:clip;max-width:100vw}
+.hidden{display:none !important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+
+/* Header — стоит на самом верху (top:0) и перекрывает VK-инсет/сейф-зону
+   своим фоном; контент хедера центрируется в зоне --header-h */
+.pl-header{position:fixed;top:0;left:0;right:0;height:calc(var(--header-h) + var(--vk-safe-top));padding-top:var(--vk-safe-top);background:#fff;border-bottom:1px solid rgba(0,0,0,.08);z-index:1000;display:flex;align-items:center}
+.pl-header__inner{max-width:1120px;margin:0 auto;width:100%;padding:0 16px;display:flex;align-items:center;gap:16px}
+.pl-logo{display:flex;align-items:center;gap:8px;font-weight:700;text-decoration:none}
+.pl-logo__img{width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid rgba(0,0,0,.08);display:block}
+.pl-logo__text{font-size:18px;letter-spacing:.2px}
+.pl-header__search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:#f5f5f5;border-radius:999px;padding:8px 14px}
+.pl-header__search i{color:var(--muted);font-size:14px}
+.pl-header__search input{flex:1;border:0;background:transparent;outline:0;font-size:14px;min-width:0;font-family:'Roboto Slab',Georgia,serif}
+/* Плейсхолдеры и поля — тот же Roboto Slab, что и весь текст */
+input,textarea,select{font-family:'Roboto Slab',Georgia,serif}
+/* свой крестик очистки — нативный прячем везде, чтобы не было двух */
+#search-input::-webkit-search-cancel-button,#search-input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+#search-input::-ms-clear{display:none;width:0;height:0}
+.search-clear{flex:none;border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:2px;line-height:1;margin-top:1px}
+/* свайп-назад отключён через overscroll-behavior-x, а скролл слайдеров/календаря
+   должен остаться: разрешаем и горизонтальные, и вертикальные жесты */
+html,body{overscroll-behavior-x:none}
+.horizontal-slider-row{touch-action:pan-x pan-y}
+#feed-calendar .calendar-dates-inner{display:flex;gap:2px;padding:5px 4px 10px;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;width:100%;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch;min-width:0;min-height:70px}
+#view-map{overscroll-behavior:none}
+#map{touch-action:none}
+.pl-header-nav{display:flex;gap:8px;margin-left:auto;align-items:center}
+.pl-header-link{font-size:13px;color:var(--muted);text-decoration:none;display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px}
+.pl-header-link:hover{background:#f5f5f5;color:var(--dark)}
+.pl-header-link.active{color:var(--red);background:rgba(225,68,37,.1)}
+@media (max-width: 768px){
+  .pl-header-nav{display:none !important}
+  .pl-header-link span{display:none}
+}
+@media (max-width: 768px){
+  .pl-header-nav{display:none !important}
+  .pl-header-link span{display:none}
+  .pl-header-link{padding:8px 10px;gap:0}
+  .pl-header__search input, #add-link, #search-input{font-size:16px !important}
+}
+
+/* Main layout — контент начинается под хедером с учётом сейф-зоны, без футера */
+#app{padding-top:calc(var(--header-h) + var(--vk-safe-top));padding-bottom:24px;max-width:1120px;margin:0 auto;min-height:100vh;overflow:visible;min-height:calc(100dvh - var(--vk-safe-top) - var(--vk-safe-bottom))}
+/* на мобильных низ контента — над таббаром, чтобы ничего не пряталось под ним */
+@media(max-width:768px){#app{padding-bottom:calc(var(--tabbar-h) + var(--vk-safe-bottom) + 88px)}}
+.view{display:none;padding:0 12px}
+.view--active{display:block;overflow:visible}
+body.map-fullscreen,body.pl-map-fs{overflow:visible !important;height:auto !important}
+body.map-fullscreen #app,body.pl-map-fs #app{overflow:visible !important}
+@media(min-width:768px){.view{padding:0 16px}}
+
+/* Calendar strip (feed) — month label like site */
+.feed-calendar-wrap{padding:12px 0 4px}
+.calendar-month-label{font-size:11px;color:#999;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;font-weight:500}
+.feed-calendar{position:relative;display:flex;align-items:center;gap:8px;max-width:100%;overflow:hidden}
+.calendar-dates{flex:1;overflow:hidden;position:relative;min-width:0}
+.calendar-dates-inner{display:flex;gap:6px;padding:6px 2px;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;width:100%;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch;min-width:0}
+.calendar-dates-inner::-webkit-scrollbar{display:none}
+.calendar-date{flex:0 0 45px;width:45px;height:50px;margin:0 2px;padding:6px;border-radius:10px;background-color:#f8f8f8;display:flex;flex-direction:column;align-items:center;cursor:pointer;font-size:18px;line-height:1.1;font-family:'Roboto Slab',Georgia,serif;font-weight:500;border:0;-webkit-appearance:none;appearance:none;color:#222;-webkit-text-fill-color:#222;box-sizing:border-box}
+/* selected — как на сайте: светлая плашка с тёмным текстом, не тёмная карточка */
+.calendar-date.selected{background:#fafafa;color:#1e1e1e !important;-webkit-text-fill-color:#1e1e1e !important;border-color:rgba(0,0,0,.12);font-weight:700}
+.calendar-date.selected .calendar-date__wd{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:1;margin-top:0;color:#666;-webkit-text-fill-color:#666;width:100%;text-align:center}
+.calendar-date.in-range{color:#1e1e1e !important;-webkit-text-fill-color:#1e1e1e !important;font-weight:700}
+.calendar-date.has-events{box-shadow:none}
+.calendar-date__day{font-size:18px;font-weight:700;line-height:1;margin-bottom:6px;padding:2px 0;width:100%;text-align:center;color:inherit;-webkit-text-fill-color:inherit}
+.calendar-date__wd{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-top:2px;color:#666;-webkit-text-fill-color:#666;width:100%;text-align:center}
+.calendar-date--weekend .calendar-date__wd{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-top:2px;color:#666;-webkit-text-fill-color:#666;width:100%;text-align:center}
+.calendar-date.selected .calendar-date__wd{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-top:2px;color:#666;-webkit-text-fill-color:#666;width:100%;text-align:center}
+.calendar-date--empty{color:#999 !important;-webkit-text-fill-color:#999 !important}
+.calendar-arrow{width:32px;height:32px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.calendar-arrow.hidden{opacity:0;pointer-events:none}
+
+/* Дропдауны в хедере: город + разделы. Меню поверх контента (хедер z-1000). */
+.city-dropdown{position:relative;padding:0;z-index:50;flex:none}
+.pl-header__inner{gap:8px}
+.pl-header .city-dropdown-btn,.pl-header .sections-dropdown-btn{padding:7px 11px;font-size:13px;white-space:nowrap}
+.pl-logo{min-width:0;flex:1 1 auto}
+.pl-logo__text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:768px){
+  .pl-logo__text{font-size:15px}
+  .pl-header__inner{padding:0 10px}
+  .pl-header .city-dropdown-btn,.pl-header .sections-dropdown-btn{padding:6px 9px;font-size:12px;gap:6px}
+  /* мобильная навигация — таббар снизу; сверху справа только город */
+  .pl-header #sections-dropdown,.pl-header #propose-btn,.pl-header #afisha-dropdown{display:none}
+  /* город — крайний справа: меню прижимаем к правому краю кнопки,
+     иначе при коротком названии уезжает за экран */
+  .pl-header .city-dropdown-menu{left:auto;right:0;max-width:calc(100vw - 20px)}
+}
+/* Кнопка «Предложить событие» — отдельный акцент справа в навигации */
+.propose-btn{display:inline-flex;align-items:center;gap:7px;border:0;background:var(--red);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;box-shadow:0 2px 8px rgba(225,68,37,.35);flex:none}
+.propose-btn:hover{background:#c9331a;color:#fff}
+.propose-btn i{font-size:12px}
+@media (max-width:768px){
+  /* на смартфоне — круглая кнопка-плюс, места в хедере мало */
+  .propose-btn span{display:none}
+  .propose-btn{border-radius:50%;width:30px;height:30px;padding:0;justify-content:center;gap:0}
+}
+.sections-dropdown{position:relative;margin-left:auto;z-index:50}
+.sections-dropdown-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(0,0,0,.1);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;color:var(--dark);cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.sections-dropdown-btn>i:first-child{color:var(--red)}
+.sections-dropdown-chevron{font-size:10px;color:var(--muted);transition:transform .18s}
+.sections-dropdown.open .sections-dropdown-chevron{transform:rotate(180deg)}
+.sections-dropdown-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:200px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;display:none;z-index:60}
+.sections-dropdown.open .sections-dropdown-menu{display:block}
+.sections-dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:14px;cursor:pointer;color:var(--dark)}
+.sections-dropdown-item:hover{background:#f5f5f5}
+.sections-dropdown-item.active{font-weight:700;color:var(--red)}
+.sections-dropdown-item i:first-child{color:var(--muted);font-size:13px;width:16px;text-align:center}
+.sections-dropdown-item.active i:first-child{color:var(--red)}
+.sections-dropdown-item .fa-check{margin-left:auto;font-size:12px;color:var(--red)}
+.city-dropdown-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(0,0,0,.1);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;color:var(--dark);cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.city-dropdown-btn .fa-city{color:var(--red)}
+.city-dropdown-chevron{font-size:10px;color:var(--muted);transition:transform .18s}
+.city-dropdown.open .city-dropdown-chevron{transform:rotate(180deg)}
+.city-dropdown-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:220px;max-height:min(70vh,480px);overflow-y:auto;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;display:none;z-index:60}
+.city-dropdown.open .city-dropdown-menu{display:block}
+.city-dropdown-group-title{padding:8px 12px 2px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.city-dropdown-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:14px;cursor:pointer}
+.city-dropdown-item:hover{background:#f5f5f5}
+.city-dropdown-item.active{font-weight:700;color:var(--red)}
+.city-dropdown-item .fa-city{color:var(--muted);font-size:13px}
+.city-dropdown-item.active .fa-city{color:var(--red)}
+.city-dropdown-item .fa-check{margin-left:auto;font-size:12px;color:var(--red)}
+.city-count-badge{margin-left:auto;font-size:11px;color:var(--muted);background:#f0f0f0;border-radius:999px;padding:2px 8px;font-weight:500}
+.city-dropdown-item.active .city-count-badge{margin-left:8px}
+
+.pl-map-date-btn{height:36px;padding:0 12px;border:1px solid rgba(0,0,0,.1);border-radius:999px;background:#fff;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.pl-map-date-btn--filtered{background:var(--dark);color:#fff;border-color:var(--dark)}
+.pl-map-date-btn__chev{transition:transform .18s}
+.pl-map-date-btn--open .pl-map-date-btn__chev{transform:rotate(180deg)}
+
+/* Map calendar modal */
+.pl-map-calendar-overlay{position:fixed;inset:0;background:rgba(15,18,24,.35);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;z-index:2000}
+.pl-map-calendar-overlay--show{opacity:1;visibility:visible}
+.pl-map-calendar-modal{position:fixed;left:50%;top:50%;width:min(420px,calc(100% - 24px));background:#fff;border-radius:18px;padding:18px 14px 14px;box-shadow:0 18px 55px rgba(0,0,0,.32);z-index:2001;opacity:0;visibility:hidden;transform:translate(-50%,-50%) scale(.96);transition:opacity .18s,transform .2s,visibility .18s}
+.pl-map-calendar-modal--open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}
+@media(max-width:600px){
+  .pl-map-calendar-modal{top:auto;bottom:0;left:0;right:0;width:100%;border-radius:18px 18px 0 0;transform:translateY(110%)}
+  .pl-map-calendar-modal--open{transform:translateY(0)}
+}
+.pl-map-mcal__head{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.pl-map-mcal__label{flex:1;text-align:center;font-family:'Cakra','Roboto Slab',Georgia,serif;font-weight:600}
+.pl-map-mcal__nav{width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;border:0}
+.pl-map-mcal__grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.pl-map-mcal__wd{font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#999;text-align:center;padding:2px 0 6px}
+.pl-map-mcal__wd--weekend{color:var(--red)}
+.pl-map-mcal__day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:#f8f8f8;font-weight:500;cursor:pointer}
+.pl-map-mcal__day--weekend{background:#fff1f0;color:#d0341a}
+.pl-map-mcal__day--today{outline:1px solid var(--red);outline-offset:-3px}
+.pl-map-mcal__day--selected{background:var(--dark)!important;color:#fff!important}
+.pl-map-mcal__day--muted{background:transparent;color:rgba(0,0,0,.28);cursor:default}
+.pl-map-calendar-modal__close{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.06);border:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* Sliders — permlive style */
+.horizontal-slider{position:relative;padding:8px 0 12px;margin:8px 0;overflow:hidden;max-width:100%}
+.horizontal-slider .section-title{font-family:'Cakra','Roboto Slab',Arial,sans-serif;font-size:24px;font-weight:700;display:flex;align-items:center;gap:8px;margin:14px 0 8px;color:var(--dark)}
+.horizontal-slider .section-title i{color:var(--red);font-size:14px}
+.horizontal-slider.top-10 .section-title i{color:#ffc107}
+.section-header-wrapper{display:flex;align-items:center;gap:8px}
+.section-count-badge{display:inline-flex;align-items:center;padding:3px 8px;background:rgba(225,68,37,.1);color:var(--red);border-radius:999px;font-size:12px;font-weight:600;cursor:pointer}
+.top-10 .section-count-badge{display:none!important}
+.horizontal-slider-row{display:flex;gap:12px;overflow-x:auto;overflow-y:visible;padding:8px 2px 10px;scroll-behavior:smooth;scrollbar-width:none;width:100%;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+/* Мобильный свайп-снап — как на сайте (horizontal-slider.css):
+   отпустил палец — встаёт на ближайшую карточку. На десктопе
+   snap не включаем — колёсико/драг должны быть свободными. */
+@media (max-width:768px){
+  .horizontal-slider-row{scroll-snap-type:x mandatory}
+  .horizontal-slider-row>*{scroll-snap-align:start}
+}
+.horizontal-slider-row::-webkit-scrollbar{display:none}
+.horizontal-slider-arrow{position:absolute;top:54%;transform:translateY(-50%);width:36px;height:36px;background:#fff;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.horizontal-slider-arrow.left{left:4px}
+.horizontal-slider-arrow.right{right:4px}
+.horizontal-slider-arrow.hidden{opacity:0;pointer-events:none}
+@media(max-width:768px){.horizontal-slider-arrow{display:none}}
+
+/* Card — «полная картинка»: фото на весь рост карточки, инфо —
+   тёмный градиент снизу с белым текстом, как horizontal-slider.css. */
+.concert-card{position:relative;flex:0 0 240px;width:240px;height:300px;border-radius:var(--card-radius);overflow:hidden;background:var(--card-bg-color,#f0f0f0);display:block;text-decoration:none;color:var(--dark)}
+.card-img-wrapper{position:absolute;inset:0;width:100%;height:100%;border-radius:var(--card-radius);overflow:hidden;background:linear-gradient(135deg,#e8e8e8,#f5f5f5)}
+.card-img{width:100%;height:100%;object-fit:cover;object-position:center 12%;display:block}
+.card-img-placeholder{width:100%;height:100%;background:linear-gradient(135deg,#e8e8e8,#f5f5f5)}
+.card-like{position:absolute;top:12px;right:12px;min-width:32px;height:32px;border-radius:999px;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;gap:3px;padding:0 8px;cursor:pointer;z-index:6;overflow:visible}
+.card-like i{color:#ccc;font-size:14px;transition:transform .2s ease,color .2s ease}
+.card-like.liked i{color:#ff6a1f}
+.card-like-count{font-family:'Cakra','Roboto Slab',Georgia,serif;font-size:11px;font-weight:700;color:#ff5a1f;line-height:1}
+/* «Горение» лайка — как site micro-animations: мерцание + свечение
+   на тёмном фоне карточки. Действует на все три вида кнопки
+   (.card-like на карточках/шите, .detail__like на деталке). */
+@keyframes fireBurn{0%,100%{transform:scale(1) rotate(-2deg);opacity:1}30%{transform:scale(1.12) rotate(2.5deg);opacity:.92}60%{transform:scale(.96) rotate(-1deg);opacity:1}}
+.card-like.liked i,.detail__like.liked i,.sheet-like.liked i{
+  animation:fireBurn 1.6s ease-in-out infinite;
+  filter:drop-shadow(0 0 5px rgba(255,122,60,.9)) drop-shadow(0 0 12px rgba(255,90,30,.55));
+}
+.card-like.like-burst i{animation:cardHeartBurst .4s ease-out}
+.card-like.like-fade i{animation:cardHeartFade .3s ease-out}
+@keyframes cardHeartBurst{0%{transform:scale(1)}30%{transform:scale(1.5)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes cardHeartFade{0%{transform:scale(1);opacity:1}50%{transform:scale(.7);opacity:.5}100%{transform:scale(1);opacity:1}}
+.like-particle{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;pointer-events:none;animation:cardParticleBurst .6s ease-out forwards}
+@keyframes cardParticleBurst{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--px,0px)),calc(-50% + var(--py,0px))) scale(0)}}
+.card-badge{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.8);color:#fff;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.card-badge.new-badge{background:var(--red)}
+/* Бейджи — зеркало site card_badges в слайдере: sold-out слева сверху,
+   Пушкинская карта под бейджем рейтинга (top:52px, left:12px). */
+.card-badge.sold-out-badge{background:#5c5c66}
+.card-badge.pushkin-badge{top:52px;bottom:auto;left:12px;right:auto;background:#fff;color:#b00020}
+/* Чип покупки на карточке — зеркало site card-buy-chip (градиенты брендов) */
+.card-buy-chip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,var(--red,#e14425) 0%,#ff6b4a 100%);color:#fff !important;font-weight:700;font-size:12px;line-height:1;letter-spacing:.01em;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 15px rgba(225,68,37,.4),0 0 22px rgba(225,68,37,.4),inset 0 1px 0 rgba(255,255,255,.2);cursor:pointer;text-decoration:none;transition:transform .3s ease,box-shadow .3s ease}
+.card-buy-chip:hover{transform:translateX(-50%) translateY(-2px) scale(1.05);color:#fff !important}
+.card-buy-chip:active{transform:translateX(-50%) translateY(0) scale(1)}
+.card-buy-chip-logo{width:14px;height:14px;object-fit:contain;flex-shrink:0;display:block}
+.card-buy-chip i{font-size:12px}
+.card-buy-chip-old{opacity:.6;font-weight:500;text-decoration-thickness:1.5px}
+.card-buy-chip--mts{background:linear-gradient(135deg,#e30611 0%,#ff1f2a 100%) !important;box-shadow:0 4px 15px rgba(227,6,17,.4),0 0 22px rgba(227,6,17,.4),inset 0 1px 0 rgba(255,255,255,.2) !important}
+.card-buy-chip--mts .card-buy-chip-logo{filter:brightness(0) invert(1)}
+.card-buy-chip--ticketland{background:#f4f4f5 !important;color:#111 !important;box-shadow:0 4px 15px rgba(255,255,255,.55),0 0 18px rgba(255,255,255,.35),inset 0 1px 0 rgba(255,255,255,.85) !important}
+.card-buy-chip--ticketland .card-buy-chip-logo{height:13px;width:auto}
+.card-buy-chip--yandex{background:linear-gradient(135deg,#FFCC00 0%,#FFD700 100%) !important;color:#000 !important;box-shadow:0 4px 15px rgba(255,204,0,.4),0 0 22px rgba(255,204,0,.4),inset 0 1px 0 rgba(255,255,255,.3) !important}
+.card-buy-chip--yandex i{color:#000 !important}
+.card-buy-chip--tbank{background:#FFDD2D !important;color:#222 !important;box-shadow:0 4px 15px rgba(255,221,45,.45),0 0 22px rgba(255,221,45,.45),inset 0 1px 0 rgba(255,255,255,.3) !important}
+.card-buy-chip--tbank i{color:#222 !important}
+.card-buy-chip--tbank:hover{color:#222 !important;background:#FFDD2D !important;box-shadow:0 8px 25px rgba(255,221,45,.6),0 0 40px rgba(255,221,45,.65),inset 0 1px 0 rgba(255,255,255,.5) !important}
+.card-buy-chip--afisha{background:#B0154F !important;box-shadow:0 4px 15px rgba(176,21,79,.4),0 0 22px rgba(176,21,79,.4),inset 0 1px 0 rgba(255,255,255,.2) !important}
+.card-buy-chip--kassir{background:linear-gradient(135deg,#141920 0%,#2b3245 100%) !important;box-shadow:0 4px 15px rgba(20,25,32,.45),0 0 22px rgba(255,197,0,.4),inset 0 1px 0 rgba(255,255,255,.15) !important}
+.card-buy-chip--qtickets{background:linear-gradient(135deg,#0f172a 0%,#115e59 100%) !important;color:#fff !important;box-shadow:0 4px 15px rgba(15,23,42,.45),0 0 22px rgba(59,217,204,.4),inset 0 1px 0 rgba(255,255,255,.15) !important}
+.card-buy-chip--qtickets .card-buy-chip-logo{width:auto;max-width:52px;height:14px}
+/* Hover — фирменные оттенки сайта (card-buy-chip--* в horizontal-slider.css) */
+.card-buy-chip--mts:hover,.card-buy-chip--afisha:hover,.card-buy-chip--kassir:hover,.card-buy-chip--qtickets:hover,.card-buy-chip--yandex:hover{color:#fff !important}
+.card-buy-chip--yandex:hover{color:#000 !important;background:linear-gradient(135deg,#FFD700 0%,#FFCC00 100%) !important;box-shadow:0 8px 25px rgba(255,204,0,.6),0 0 40px rgba(255,204,0,.7),inset 0 1px 0 rgba(255,255,255,.5) !important}
+.card-buy-chip--mts:hover{background:linear-gradient(135deg,#ff1f2a 0%,#e30611 100%) !important;box-shadow:0 8px 25px rgba(227,6,17,.6),0 0 40px rgba(227,6,17,.7),inset 0 1px 0 rgba(255,255,255,.4) !important}
+.card-buy-chip--afisha:hover{background:#8F0E3C !important;box-shadow:0 8px 25px rgba(143,14,60,.6),0 0 40px rgba(143,14,60,.7),inset 0 1px 0 rgba(255,255,255,.4) !important}
+.card-buy-chip--kassir:hover{background:linear-gradient(135deg,#2b3245 0%,#141920 100%) !important;box-shadow:0 8px 25px rgba(20,25,32,.55),0 0 40px rgba(255,197,0,.5),inset 0 1px 0 rgba(255,255,255,.2) !important}
+.card-buy-chip--qtickets:hover{background:linear-gradient(135deg,#115e59 0%,#0f172a 100%) !important;box-shadow:0 8px 25px rgba(15,23,42,.55),0 0 40px rgba(59,217,204,.5),inset 0 1px 0 rgba(255,255,255,.2) !important}
+.card-buy-chip--ticketland:hover{background:#e8e8ea !important;color:#111 !important;box-shadow:0 8px 25px rgba(255,255,255,.7),0 0 32px rgba(255,255,255,.5),inset 0 1px 0 rgba(255,255,255,.9) !important}
+/* Стопка логотипов офферов — зеркало site card-offer-chips:
+   вертикально ПОД лайком справа, не ссылки (клик — по карточке). */
+.card-offer-chips{position:absolute;top:52px;right:12px;display:flex;flex-direction:column;gap:4px;z-index:6;pointer-events:none}
+.card-offer-chip{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.18);overflow:hidden}
+.card-offer-chip img{width:14px;height:14px;object-fit:contain;display:block}
+.card-offer-chip--mts img{filter:brightness(0) invert(1)}
+.card-offer-chip--ticketland img{width:auto;height:12px}
+/* Чипы офферов инлайн в таймлайне — мелкие логотипы брендов рядом с деталями */
+.schedule-offers{display:inline-flex;align-items:center;gap:4px;margin-left:6px;vertical-align:middle}
+.schedule-offer{width:18px;height:18px;border-radius:5px;background:rgba(255,255,255,.95);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.15);overflow:hidden;flex:none}
+.schedule-offer img{width:12px;height:12px;object-fit:contain;display:block}
+.schedule-offer--mts img{filter:brightness(0) invert(1)}
+.schedule-offer--ticketland img{width:auto;height:10px}
+/* Наполняемость дат «стаканом» снизу вверх, резкий стоп как на сайте;
+   no-repeat + padding-box убивают полоску градиента у верхнего края. */
+.calendar-date.cal-fill{background-image:linear-gradient(to top,rgba(0,0,0,.03) var(--fill,0%),rgba(0,0,0,0) var(--fill,0%));background-repeat:no-repeat;background-size:100% 100%;background-clip:padding-box}
+.calendar-date.selected.cal-fill,.calendar-date.in-range.cal-fill{background-image:none}
+.pl-map-mcal__day.cal-fill{background-image:linear-gradient(to top,rgba(0,0,0,.03) var(--fill,0%),rgba(0,0,0,0) var(--fill,0%));background-repeat:no-repeat;background-size:100% 100%;background-clip:padding-box}
+/* Дисплейный шрифт Cakra — как на сайте: заголовки, названия, цифры */
+.card-title,.card-rank,.card-rating-badge,.card-rating,.section-title,.calendar-date__day,.calendar-month-label,.slider-title,.detail__title{font-family:'Cakra','Roboto Slab',Georgia,serif}
+.card-rating-badge{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.95);padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.12);display:inline-flex;align-items:center;gap:4px}
+.card-rating-badge i{color:#ffc107;margin-right:2px}
+.card-rating-badge.featured{background:#ffc107}
+.card-rating-badge.featured i{color:#222}
+.card-rank{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.8);color:#fff;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.top-10 .card-rank{display:flex}
+/* Инфо поверх фото — градиент снизу, белый центрированный текст.
+   pointer-events:none: клик проходит на карточку; промо-чипы
+   возвращают себе клики отдельным правилом ниже. */
+.card-info{position:absolute;left:0;right:0;bottom:0;top:auto;width:auto;padding:44px 12px 22px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.7) 45%,rgba(0,0,0,.96) 100%);color:#fff;text-align:center;z-index:2;pointer-events:none}
+.concert-card:has(.card-buy-chip) .card-info{padding:48px 14px 68px}
+.card-title{font-family:'Cakra','Roboto Slab',Georgia,serif;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5);font-weight:400;font-size:16px;line-height:1.35;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:0}
+.card-meta{font-size:12px;color:rgba(255,255,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.card-rating{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.18);padding:4px 8px;border-radius:999px;align-self:center;margin-top:4px}
+.card-rating i{color:#ffc107;font-size:10px}
+.top-10 .card-rating{border-radius:8px;background:rgba(0,0,0,.45);padding:3px 8px}
+.card-footer{display:flex;align-items:center;justify-content:center;margin-top:auto}
+.card-tags{display:flex;gap:6px;justify-content:center}
+.tag{font-size:10px;font-weight:500;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.14);padding:3px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+.tag-count{color:rgba(255,255,255,.65);font-weight:400}
+/* «Цена снизилась»: зачёркнутая старая цена */
+.card-price-drop s{color:rgba(255,255,255,.6);font-weight:400}
+.card-price-drop{color:#ff8a80;font-weight:700;white-space:nowrap}
+.see-all-card{justify-content:center;align-items:center}
+.see-all-wrapper{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.see-all-content{text-align:center;color:#fff}
+.see-all-icon{font-size:22px;margin-bottom:6px}
+.see-all-text{font-weight:700;font-size:13px}
+.see-all-count{font-size:11px;opacity:.9}
+/* hover: инфо-слой тёмный — текст остаётся белым, красным не красим */
+.concert-card:hover .tag,.concert-card:hover .card-rating,.concert-card:hover .card-rating-badge,.concert-card:hover .card-rating-badge i{color:inherit}
+.concert-card:hover .card-rating i{color:#ffc107}
+.concert-card:hover .tag{color:#fff}
+.concert-card:hover .card-rating-badge{color:#222}
+.concert-card:hover .card-rating-badge i{color:#ffc107}
+.concert-card:hover .card-rating-badge.featured i{color:#222}
+.section-count-badge:hover{color:var(--red) !important;background:rgba(225,68,37,.15) !important}
+/* calendar empty */
+.calendar-date--empty{opacity:.35;cursor:not-allowed;background:#f0f0f0!important;color:#999!important}
+.calendar-date--empty .calendar-date__wd{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-top:2px;color:#666;-webkit-text-fill-color:#666;width:100%;text-align:center}
+.section-count-badge{cursor:pointer}
+/* Skeleton-заглушки слайдеров — видны до первой отрисовки реальных карточек */
+.card-skeleton{pointer-events:none;user-select:none}
+.card-skeleton .card-img-wrapper{background:linear-gradient(100deg,#e9e9e9 40%,#f6f6f6 50%,#e9e9e9 60%);background-size:200% 100%;animation:pl-skeleton 1.2s linear infinite}
+.card-skeleton .card-info{background:#f1f1f1}
+.card-skeleton__line{height:10px;border-radius:6px;background:linear-gradient(100deg,#e2e2e2 40%,#f4f4f4 50%,#e2e2e2 60%);background-size:200% 100%;animation:pl-skeleton 1.2s linear infinite}
+@keyframes pl-skeleton{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* Timeline */
+.timeline-wrap{margin-top:8px}
+.schedule-day{margin:18px 0}
+.schedule-day-title{font-size:15px;font-weight:700;padding:12px 0 8px;position:sticky;top:calc(var(--header-h) + var(--vk-safe-top) + var(--tl-pills-h, 0px));background:#fff;z-index:6;display:flex;align-items:center;gap:8px;border-bottom:1px solid #f0f0f0}
+.schedule-day-title i{color:var(--red)}
+.schedule-day-events{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.schedule-event{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:#fafafa;border:1px solid rgba(0,0,0,.06)}
+.schedule-time{font-weight:700;font-size:13px;color:var(--red);min-width:46px}
+.schedule-title{flex:1;font-weight:600;font-size:14px;line-height:1.3}
+.schedule-title:hover{color:var(--red)}
+.schedule-details{font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+@media(max-width:768px){
+  .schedule-event{flex-direction:column;align-items:flex-start;gap:4px}
+  .schedule-details{max-width:100%;white-space:normal}
+}
+/* Начавшиеся концерты (старт + 15 мин) гаснут — как на сайте */
+.schedule-event.started{opacity:.55}
+
+/* Пилюли-переключатели как на сайте (Сейчас/Выходные/Вся афиша/Для вас) */
+.tl-pills{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:sticky;top:calc(var(--header-h) + var(--vk-safe-top));z-index:7;background:#fff;padding:6px 0;margin:0 0 8px}
+.tl-pills::-webkit-scrollbar{display:none}
+.tl-pill{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border-radius:14px;background:#f5f5f5;color:#434343;font-family:inherit;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;flex:none}
+.tl-pill i{font-size:11px;opacity:.85}
+.tl-pill--today{background:#e6f4ea;color:#1e8e4e}
+.tl-pill--weekend{background:#ece7fa;color:#6a4fd0}
+.tl-pill--all{background:#e3f0fc;color:#1a73e8}
+.tl-pill--free{background:#fdeeda;color:#d97a1f}
+.tl-pill--foryou{background:#fdeeda;color:#d97a1f}
+.tl-pill.is-active{box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
+.tl-pill:active{filter:brightness(.96)}
+@media(min-width:769px){.tl-pill{padding:9px 14px;font-size:14px;border-radius:15px}}
+
+/* «Якорь на сейчас» (scrollTimelineToNow): без бегущей полоски.
+   Прошедшие 2 дня (отмотка) — приглушённые, у прошедших с отзывами — чип */
+.schedule-day-events{position:relative}
+#concert-container .schedule-event{scroll-margin-top:calc(var(--header-h) + 26px)}
+#concert-container .schedule-day--past{opacity:.85}
+#concert-container .schedule-day-title--past{color:#777;font-weight:500}
+#concert-container .schedule-event.is-past{opacity:.55}
+#concert-container .chip-reviews{background:#fdeeee;color:#e14425!important}
+#concert-container .chip-reviews i{color:#e14425}
+/* Grid on desktop for timeline cards (mirror index slider) */
+@media(min-width:769px){
+  #concert-container.timeline-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+  #concert-container.timeline-grid .schedule-day{grid-column:1 / -1}
+}
+
+/* Map — без футера, на всю высоту, без белой полосы */
+#view-map{padding:0;position:relative;min-height:calc(100dvh - var(--header-h) - var(--vk-safe-top) - var(--vk-safe-bottom));height:calc(100dvh - var(--header-h) - var(--vk-safe-top) - var(--vk-safe-bottom));background:#f7f4ef;margin-top:0}
+.map{position:absolute;inset:0;width:100%;height:100%;background:#f7f4ef;top:0 !important}
+.leaflet-container{font-family:'Roboto Slab',Georgia,serif}
+.pl-map-pin{display:flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid var(--red);border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:600;font-size:12px;white-space:nowrap}
+.pl-map-pin--paid{border-color:#f5b301}
+.pl-map-pin__time{color:var(--red);font-weight:700}
+.pl-map-pin--paid .pl-map-pin__time{color:#a97c00}
+.map-controls{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:400}
+.map-btn{width:40px;height:40px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.map-date-btn{position:absolute;top:12px;left:12px;z-index:400}
+.map-mode-btn{position:absolute;top:56px;left:12px;z-index:400}
+.map-dropdown{position:absolute;top:96px;left:12px;background:#fff;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:6px;z-index:401;display:none;min-width:180px}
+.map-dropdown--open{display:block}
+.map-dropdown__opt{width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;text-align:left;cursor:pointer;font-weight:500}
+.map-dropdown__opt--active{background:var(--dark);color:#fff}
+
+/* Sheet */
+.sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,.32);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;z-index:1500}
+.sheet-overlay--show{opacity:1;visibility:visible}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;max-height:82vh;overflow:auto;transform:translateY(110%);transition:transform .28s;z-index:1501;padding:12px 16px calc(16px + var(--vk-safe-bottom))}
+.sheet--open{transform:translateY(0)}
+.sheet__handle{width:40px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:6px auto 10px}
+.sheet__close{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.06);font-size:20px;cursor:pointer}
+.sheet__img{width:100%;height:220px;object-fit:cover;border-radius:14px}
+.sheet__title{font-size:18px;font-weight:700;margin:12px 0 6px}
+.sheet__meta{font-size:13px;color:#666}
+.sheet__desc{font-family:'Roboto Slab',Georgia,serif;font-size:14px;line-height:1.6;color:#333;margin-top:10px}
+.sheet__actions{display:flex;gap:8px;margin-top:14px}
+.pl-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:600;cursor:pointer}
+.pl-btn--secondary{background:#fff;color:var(--dark);border:1px solid rgba(0,0,0,.12)}
+.pl-btn--light{background:#ececec;color:#222}
+.pl-btn:hover{filter:brightness(1.05)}
+
+/* Tabbar — стоит на самом низу (bottom:0) и перекрывает VK-инсет/сейф-зону
+   своим фоном; кнопки центрируются в зоне --tabbar-h */
+.pl-tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-h) + var(--vk-safe-bottom));background:#fff;border-top:1px solid rgba(0,0,0,.08);display:flex;z-index:10005 !important;visibility:visible !important;opacity:1 !important;padding-bottom:var(--vk-safe-bottom);transform:translateZ(0)}
+@media (min-width: 769px){
+  .pl-tabbar{display:none !important}
+}
+@media (max-width: 768px){
+  .pl-tabbar{display:flex !important}
+}
+.pl-tabbar__btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:10px;font-weight:500;cursor:pointer}
+.pl-tabbar__btn i{font-size:18px}
+.pl-tabbar__btn--active{color:var(--red)}
+.pl-toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + var(--vk-safe-bottom) + 12px);transform:translate(-50%,16px);background:rgba(20,24,30,.92);color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s;z-index:3000;max-width:calc(100% - 24px);text-align:center}
+.pl-toast--show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.timeline-empty{padding:32px 16px;text-align:center;color:#666}
+.timeline-empty p{margin-bottom:12px}
+
+/* Leaflet balloon */
+.leaflet-popup-content{margin:12px 14px;line-height:1.4}
+.leaflet-popup-content b{font-size:14px}
+
+/* Desktop map — на весь экран как на мобильном (во всю ширину вьюпорта и высоту до низа экрана) */
+@media (min-width: 768px){
+  #view-map{max-width:none;width:100vw;margin-left:calc(-50vw + 50%);padding:0}
+  #view-map #map{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;border-radius:0;overflow:hidden;box-shadow:none}
+  #view-map #map > ymaps, #view-map #map > div:not([class*="pl-map-"]){border-radius:0;overflow:hidden}
+}
+@media (max-width:767px){
+  #view-map{padding:0}
+  #view-map #map{border-radius:0}
+  /* низ карты — ровно к верху футера, а не под него */
+  #view-map{min-height:calc(100dvh - var(--header-h) - var(--vk-safe-top) - var(--vk-safe-bottom) - var(--tabbar-h));height:calc(100dvh - var(--header-h) - var(--vk-safe-top) - var(--vk-safe-bottom) - var(--tabbar-h))}
+}
+/* Вкладка карты: скролл страницы заблокирован — хедер всегда на месте, карта от хедера до футера */
+body.map-tab-open{overflow:hidden !important;overscroll-behavior:none}
+body.map-tab-open #app{padding-bottom:0}
+#view-map .pl-map-date-btn,
+#view-map .pl-map-mode-btn{z-index:10002 !important;display:inline-flex !important;visibility:visible !important;opacity:1 !important}
+#view-map .pl-map-mode-dropdown{z-index:10003 !important}
+.pl-map-controls{z-index:10003 !important;right:16px !important;padding:0 !important;margin:0 !important;width:auto !important;box-sizing:border-box;gap:8px}
+.pl-map-controls .pl-map-control-btn{margin:0;width:40px !important;height:40px !important}
+.ymaps3x-zoom-control, [class*="zoom-control"], .YMapZoomControl{display:none !important}
+/* календарь над картой по центру, а не слева от карты на широком экране */
+@media (min-width:768px){
+  .pl-map-calendar-modal{left:50% !important;top:50% !important;transform:translate(-50%,-50%) scale(0.96) !important}
+  .pl-map-calendar-modal--open{transform:translate(-50%,-50%) scale(1) !important}
+  .pl-map-calendar-overlay{background:rgba(15,18,24,.35) !important}
+}
+#view-map.is-fullscreen{max-width:none !important;padding:0 !important}
+#view-map.is-fullscreen #map{position:fixed !important;top:0 !important;left:0 !important;width:100vw !important;height:100vh !important;max-width:none !important;border-radius:0 !important;z-index:9998 !important}
+
+/* VK miniapp: лайки балунов работают через наш API (перехват клика);
+   без привязанного аккаунта сердечки прячем везде */
+body.vk-no-account .pl-map-balloon__like{display:none !important}
+/* цветок/композеры видны (раньше прятали до готовности VK-эндпоинтов);
+   видимостью пункта «Для вас» управляет JS через инлайн-стиль */
+.pl-header-link{font-family:'Roboto Slab',Georgia,serif}
+.pl-tabbar__btn{font-family:'Roboto Slab',Georgia,serif}
+/* в минике нет /add/ — ссылка «полная форма» из композера propose ведёт в никуда */
+.pl-map-propose-composer .pl-map-propose-composer__hint a{display:none}
+
+/* Detail page */
+.detail{max-width:640px;margin:0 auto;padding:0 0 32px}
+.detail__back{display:inline-flex;align-items:center;gap:8px;border:0;background:#f1f1f1;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;margin:12px 0;color:#222;font-family:inherit}
+.detail__hero{position:relative;border-radius:20px;overflow:hidden;background:#f0f0f0;margin-top:4px}
+.detail__img{width:100%;height:300px;object-fit:cover;display:block}
+@media(min-width:768px){.detail__img{height:360px}}
+.detail__img--placeholder{height:160px;background:linear-gradient(135deg,#e8e8e8,#f5f5f5)}
+.detail__hero-overlay{position:absolute;inset:auto 0 0 0;padding:56px 16px 24px;background:linear-gradient(transparent 10%,rgba(0,0,0,.88));color:#fff;text-align:center}
+.detail__title{font-size:22px;font-weight:700;line-height:1.2;margin:0 0 8px;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.detail__hero-info{font-size:13.5px;font-weight:300;opacity:.95;text-align:center}
+.detail__hero-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.detail-tag{font-family:'Roboto Slab',Georgia,serif;font-size:10.5px;font-weight:500;padding:5px 11px 3px;background:rgba(0,0,0,.45);border-radius:16px;color:#fff;text-transform:uppercase;letter-spacing:.5px;border:0;white-space:nowrap}
+.detail-tag[data-type="extreme"]{background:hsla(0,0%,12%,.8)}
+.detail-tag[data-type="extreme"][data-index="1"]{background:hsla(0,0%,22%,.8)}
+.detail-tag[data-type="extreme"][data-index="2"]{background:hsla(0,0%,8%,.85)}
+.detail-tag[data-type="extreme"][data-index="3"]{background:hsla(0,0%,18%,.8)}
+.detail-tag[data-type="hard"]{background:hsla(25,90%,85%,.7)}
+.detail-tag[data-type="hard"][data-index="1"]{background:hsla(40,90%,85%,.7)}
+.detail-tag[data-type="hard"][data-index="2"]{background:hsla(12,90%,85%,.7)}
+.detail-tag[data-type="hard"][data-index="3"]{background:hsla(32,90%,86%,.7)}
+.detail-tag[data-type="academic"]{background:hsla(95,55%,80%,.7)}
+.detail-tag[data-type="academic"][data-index="1"]{background:hsla(105,50%,81%,.7)}
+.detail-tag[data-type="academic"][data-index="2"]{background:hsla(85,55%,81%,.7)}
+.detail-tag[data-type="academic"][data-index="3"]{background:hsla(98,50%,82%,.7)}
+.detail-tag[data-type="pop"]{background:hsla(190,70%,85%,.7)}
+.detail-tag[data-type="pop"][data-index="1"]{background:hsla(200,70%,86%,.7)}
+.detail-tag[data-type="pop"][data-index="2"]{background:hsla(180,70%,85%,.7)}
+.detail-tag[data-type="pop"][data-index="3"]{background:hsla(195,65%,87%,.7)}
+/* Кнопка покупки на деталке — зеркало site .concert-ticket-btn
+   (post-detail-extracted.css): Roboto Slab, крупная, свечение бренда. */
+.detail-ticket{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;margin-top:12px;padding:14px 26px;border-radius:12px;background:linear-gradient(135deg,#e14425,#ff6b4a);color:#fff;font-family:'Roboto Slab',Georgia,serif;font-weight:700;font-size:16px;box-shadow:0 4px 15px rgba(225,68,37,.4),0 0 20px rgba(225,68,37,.3),inset 0 1px 0 rgba(255,255,255,.2);transition:transform .2s ease,box-shadow .2s ease;text-decoration:none}
+.detail-ticket:hover{transform:translateY(-2px);color:#fff}
+.detail-ticket:active{transform:translateY(0)}
+.detail-ticket i{font-size:17px;color:#fff}
+.detail-ticket img{width:22px;height:22px;object-fit:contain}
+.detail-ticket--yandex{background:linear-gradient(135deg,#FFCC00 0%,#FFD700 100%);color:#000;box-shadow:0 4px 15px rgba(255,204,0,.4),0 0 22px rgba(255,204,0,.4),inset 0 1px 0 rgba(255,255,255,.3)}
+.detail-ticket--yandex:hover{background:linear-gradient(135deg,#FFD700 0%,#FFCC00 100%);color:#000;box-shadow:0 8px 25px rgba(255,204,0,.6),0 0 40px rgba(255,204,0,.7),inset 0 1px 0 rgba(255,255,255,.5)}
+.detail-ticket--yandex i,.detail-ticket--yandex span{color:#000}
+.detail-ticket--tbank{background:#FFDD2D;color:#222;box-shadow:0 4px 15px rgba(255,221,45,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.detail-ticket--tbank:hover{background:#FFDD2D;color:#222}
+.detail-ticket--tbank i,.detail-ticket--tbank span{color:#222}
+.detail-ticket--mts{background:linear-gradient(135deg,#e30611 0%,#ff1f2a 100%);color:#fff;box-shadow:0 4px 15px rgba(227,6,17,.4),0 0 22px rgba(227,6,17,.4),inset 0 1px 0 rgba(255,255,255,.2)}
+.detail-ticket--mts:hover{background:linear-gradient(135deg,#ff1f2a 0%,#e30611 100%);color:#fff;box-shadow:0 8px 25px rgba(227,6,17,.6),0 0 40px rgba(227,6,17,.7),inset 0 1px 0 rgba(255,255,255,.4)}
+.detail-ticket--mts img{filter:brightness(0) invert(1)}
+.detail-ticket--ticketland{background:#f4f4f5;color:#111;box-shadow:0 4px 15px rgba(0,0,0,.18),0 0 18px rgba(255,255,255,.4),inset 0 1px 0 rgba(255,255,255,.6)}
+.detail-ticket--ticketland:hover{background:#e8e8ea;color:#111;box-shadow:0 8px 25px rgba(0,0,0,.28),0 0 26px rgba(255,255,255,.5),inset 0 1px 0 rgba(255,255,255,.7)}
+.detail-ticket--ticketland img{filter:none}
+.detail-ticket--afisha{background:#B0154F;color:#fff;box-shadow:0 4px 15px rgba(176,21,79,.4),0 0 22px rgba(176,21,79,.4),inset 0 1px 0 rgba(255,255,255,.2)}
+.detail-ticket--afisha:hover{background:#8F0E3C;color:#fff;box-shadow:0 8px 25px rgba(143,14,60,.6),0 0 40px rgba(143,14,60,.7),inset 0 1px 0 rgba(255,255,255,.4)}
+.detail-ticket--kassir{background:linear-gradient(135deg,#141920 0%,#2b3245 100%);color:#fff;box-shadow:0 4px 15px rgba(20,25,32,.45),0 0 22px rgba(255,197,0,.4),inset 0 1px 0 rgba(255,255,255,.15)}
+.detail-ticket--kassir:hover{background:linear-gradient(135deg,#2b3245 0%,#141920 100%);color:#fff;box-shadow:0 8px 25px rgba(20,25,32,.6),0 0 40px rgba(255,197,0,.5),inset 0 1px 0 rgba(255,255,255,.2)}
+.detail-ticket--kassir img{width:20px;height:20px;border-radius:50%}
+.detail-ticket--qtickets{background:linear-gradient(135deg,#0f172a 0%,#115e59 100%);color:#fff;box-shadow:0 4px 15px rgba(15,23,42,.45),0 0 22px rgba(59,217,204,.4),inset 0 1px 0 rgba(255,255,255,.15)}
+.detail-ticket--qtickets:hover{background:linear-gradient(135deg,#115e59 0%,#0f172a 100%);color:#fff;box-shadow:0 8px 25px rgba(15,23,42,.6),0 0 40px rgba(59,217,204,.5),inset 0 1px 0 rgba(255,255,255,.2)}
+.detail-route--yandex{background:#fc0 !important;color:#000 !important;border-color:#fc0 !important}
+.detail__performers{margin-top:14px}
+.detail__performers h3{font-size:15px;margin:0 0 8px}
+.detail__performers-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.detail__performers-row::-webkit-scrollbar{display:none}
+.detail__performer{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:160px;max-width:240px;padding:8px 12px 8px 8px;border-radius:14px;background:#f4f4f4;text-decoration:none}
+.detail__performer-av{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;background:#e4e4e4;display:flex;align-items:center;justify-content:center}
+.detail__performer-av img{width:100%;height:100%;object-fit:cover;display:block}
+.detail__performer-ph{color:#999;font-size:18px}
+.detail__performer-info{display:flex;flex-direction:column;min-width:0}
+.detail__performer-name{font-weight:600;font-size:13.5px;line-height:1.25;color:#222}
+.detail__performer-style{font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail__like{position:absolute;top:12px;right:12px;min-width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;cursor:pointer;border:0;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.detail__like i{color:#ccc;font-size:17px}
+.detail__like.liked i{color:#ff6a1f}
+.detail__rating-badge{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.95);padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.detail__rating-badge i{color:#ffc107}
+.detail__rating-badge.featured{background:#ffc107}
+.detail__rating-badge.featured i{color:#222}
+.detail__actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.detail__actions .pl-btn{flex:1;min-width:140px;justify-content:center}
+.detail__desc{font-family:'Roboto Slab',Georgia,serif;font-size:15px;line-height:1.65;color:#333;margin-top:16px;word-break:break-word}
+.detail__desc a{color:var(--red);text-decoration:none}
+/* Промокоды внутри «Где купить билет» — зеркало .po-promos сайта:
+   обычные строки с разделителями, без цветной подложки. */
+.vk-po-promos{margin:.45rem 0 .2rem}
+.vk-po-promo{display:flex;align-items:center;justify-content:space-between;gap:.55rem;padding:.45rem .6rem;font-size:.8rem;flex-wrap:wrap}
+.vk-po-promo--sep{border-top:1px dashed #ddd}
+.vk-po-promo-info{display:flex;flex-direction:column;gap:.1rem;min-width:0;flex:1 1 auto}
+.vk-po-promo-discount{font-weight:700;color:#222}
+.vk-po-promo-cond{font-size:.7rem;color:#999}
+.vk-po-promo-actions{display:flex;align-items:center;justify-content:flex-end;gap:.55rem;flex-shrink:0}
+.vk-po-promo-go{font-size:.74rem;font-weight:600;color:var(--red);text-decoration:none;white-space:nowrap}
+.vk-po-promo-go:hover{text-decoration:underline}
+.vk-promo-code{display:inline-flex;align-items:center;gap:8px;font-family:'Roboto Slab',Georgia,serif;font-size:.78rem;font-weight:700;letter-spacing:.03em;color:#333;background:#fff;border:1px dashed #bbb;border-radius:6px;padding:.15rem .5rem;cursor:pointer;white-space:nowrap}
+.vk-promo-code.copied{color:#fff;background:#3a3a3a;border-color:#3a3a3a;border-style:solid}
+.vk-promo-ad{margin:8px 0 0;color:#999;font-size:9px;white-space:normal}
+.vk-pushkin-box{background:#f5f5f5;border-left:4px solid #b00020;border-radius:14px;padding:12px 14px;margin-top:16px;text-align:left}
+.vk-pushkin-box h3{font-size:16px;margin:0 0 4px}
+.vk-pushkin-sub{margin:0 0 10px;color:#222;font-size:13px}
+.vk-pushkin-link{color:var(--red);font-size:14px}
+.vk-pushkin-ad{margin:10px 0 0;color:#999;font-size:11px}
+/* «Где купить билет» — зеркало po-table (price_history_chart.html) */
+.vk-po-box{background:#fff;border:1px solid #eee;border-radius:14px;padding:12px 14px;margin-top:16px;text-align:left}
+.vk-po-box h3{font-size:16px;margin:0 0 4px}
+.vk-po-note{margin:0 0 8px;color:#666;font-size:12px}
+.vk-po-note--head{display:flex;align-items:center;gap:7px}
+.vk-po-refresh{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:12px;color:#555;background:#fff;border:1px solid #ddd;border-radius:8px;padding:4px 8px;cursor:pointer}
+.vk-po-refresh:disabled{opacity:.5;cursor:wait}
+.vk-po-refresh.is-spinning i{animation:vkPoSpin 1s linear infinite}
+@keyframes vkPoSpin{to{transform:rotate(360deg)}}
+.vk-po-table{display:flex;flex-direction:column}
+.vk-po-row{display:flex;align-items:center;gap:10px;padding:10px 2px;flex-wrap:wrap}
+.vk-po-row+.vk-po-row{border-top:1px dashed rgba(0,0,0,.14)}
+.vk-po-logo{flex:0 0 26px;width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+.vk-po-logo img{width:22px;height:22px;object-fit:contain;display:block}
+.vk-po-name{flex:1 1 0;min-width:0;font-weight:600;color:#222;font-size:14px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vk-po-price{flex:0 0 auto;font-weight:800;font-size:14px;color:#222;white-space:nowrap}
+.vk-po-price small{font-weight:600;font-size:11px;color:#777}
+.vk-po-buy{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-family:'Roboto Slab',Georgia,serif;font-weight:700;font-size:12px;padding:8px 12px;border-radius:10px;background:var(--red,#e14425);color:#fff !important;text-decoration:none !important;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.16);transition:transform .12s ease,box-shadow .12s ease}
+.vk-po-buy:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.22)}
+.vk-po-buy i{font-size:10px}
+.vk-po-adv{flex:0 0 100%;font-size:9px;line-height:1.3;color:#999;text-align:left}
+.vk-po-row[data-brand="yandex"] .vk-po-buy{background:linear-gradient(135deg,#FFCC00 0%,#FFD700 100%);color:#000 !important}
+.vk-po-row[data-brand="yandex"] .vk-po-buy:hover{color:#000 !important}
+.vk-po-row[data-brand="mts"] .vk-po-buy{background:linear-gradient(135deg,#e30611 0%,#ff1f2a 100%)}
+.vk-po-row[data-brand="afisha"] .vk-po-buy{background:#B0154F}
+.vk-po-row[data-brand="afisha"] .vk-po-buy:hover{background:#8F0E3C}
+.vk-po-row[data-brand="ticketland"] .vk-po-buy{background:#f4f4f5;color:#111 !important}
+.vk-po-row[data-brand="ticketland"] .vk-po-buy:hover{background:#e8e8ea;color:#111 !important}
+.vk-po-row[data-brand="kassir"] .vk-po-buy{background:linear-gradient(135deg,#141920 0%,#2b3245 100%)}
+.vk-po-row[data-brand="qtickets"] .vk-po-buy{background:linear-gradient(135deg,#0f172a 0%,#115e59 100%)}
+.vk-po-row[data-brand="tbank"] .vk-po-buy{background:#FFDD2D;color:#222 !important}
+.vk-po-row[data-brand="tbank"] .vk-po-buy:hover{background:#FFDD2D;color:#222 !important}
+/* «Другие сеансы» на деталке — зеркало other-sessions на сайте */
+.detail__sessions{margin-top:16px}
+.detail__sessions>h3{font-size:16px;margin:0 0 8px}
+.detail-sessions-group{margin-bottom:10px}
+.detail-sessions-place{font-weight:600;font-size:13px;color:#333}
+.detail-sessions-times{display:flex;flex-wrap:wrap;align-items:center;margin-top:2px}
+.detail-session-link{color:var(--red);text-decoration:none;font-weight:500;font-size:13px;padding:2px 2px;white-space:nowrap}
+.detail-session-link:hover{text-decoration:underline}
+.detail-session-sep{color:#ccc;margin:0 4px;font-size:12px}
+.detail__similar{margin-top:20px}
+.detail__similar>h3{font-size:16px;margin:0 0 8px}
+.detail__similar .card-title{font-size:13px}
+.detail__site-link{margin-top:14px;text-align:center}
+.detail__site-link a{font-size:13px;color:#888;text-decoration:underline;text-underline-offset:2px}
+.detail__skeleton{padding:24px;text-align:center;color:#999}
+
+/* Города — как /cities/ на сайте: выбор + карта России */
+.cities-page{padding:16px 4px;max-width:780px;margin:0 auto}
+.cities-main-title{font-size:22px;margin:4px 0 8px;display:flex;align-items:center;gap:10px}
+.cities-main-title::before{content:'\f64f';font-family:'Font Awesome 6 Free';font-weight:900;color:var(--red);font-size:18px}
+.cities-subtitle{color:#666;margin:0 0 0 2px;font-size:14px;line-height:1.5}
+.cities-toolbar{display:flex;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+.cities-filter{flex:1;min-width:200px;padding:10px 14px;border-radius:10px;border:1px solid rgba(0,0,0,.12);font-size:15px;background:#fff;color:inherit;font-family:inherit}
+.cities-filter::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.cities-geo-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;cursor:pointer;font-size:15px;color:inherit;font-family:inherit}
+.cities-geo-btn:hover{border-color:#b9b9b9}
+.cities-geo-btn:disabled{opacity:.6;cursor:wait}
+.cities-geo-hint{margin:8px 0;color:#666;font-size:14px}
+.cities-group{margin-top:22px}
+.cities-group-title{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 10px}
+.cities-group-title::before{content:'\f3c5';font-family:'Font Awesome 6 Free';font-weight:900;color:var(--red);font-size:15px}
+.cities-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:stretch}
+.city-card{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid rgba(0,0,0,.1);background:#fff;color:inherit;height:100%;min-height:62px;cursor:pointer;font-family:inherit;font-size:inherit;text-align:left;width:100%}
+.city-card:hover{border-color:#b9b9b9;color:inherit}
+.city-card.active{border-color:var(--red)}
+.city-card--suggest{outline:2px solid var(--red);outline-offset:2px}
+.city-card-ico{color:#999;flex-shrink:0}
+.city-card-name{flex:1;font-weight:600;line-height:1.3;min-width:0}
+.city-card .fa-check{flex-shrink:0;color:var(--red)}
+.cities-page .city-count-badge{font-size:13px;font-weight:600;line-height:1;padding:5px 9px;border-radius:999px;white-space:nowrap;background:rgba(225,68,37,.1);color:var(--red);flex-shrink:0}
+.cities-page .city-count-badge.is-zero{background:rgba(127,127,127,.12);color:inherit;opacity:.65;font-weight:500}
+.cities-dropdown-all{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;color:var(--red);cursor:pointer;border-top:1px solid rgba(0,0,0,.07)}
+.cities-dropdown-all:hover{background:#f5f5f5}
+.cities-map-section{margin-top:28px}
+.cities-map-title{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 12px}
+.cities-map-title::before{content:'\f5a0';font-family:'Font Awesome 6 Free';font-weight:900;color:var(--red);font-size:15px}
+.cities-map-wrap{position:relative}
+#cities-russia-map{height:380px;border-radius:16px;overflow:hidden;border:1px solid rgba(0,0,0,.1);background:#eef3f6}
+.cities-map-zoom{position:absolute;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.cities-map-zoom button{width:38px;height:38px;padding:0;border:0;border-radius:50%;background:#fff;color:#222;font-size:15px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center}
+.cities-map-zoom button:hover{background:#f5f5f5}
+.cities-map-pin{display:flex;align-items:center;gap:6px;border:0;padding:0;background:transparent;cursor:pointer;transform:translate(-8px,-8px);font-family:inherit}
+.cities-map-pin__dot{width:14px;height:14px;border-radius:50%;flex-shrink:0;background:var(--red);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.cities-map-pin.is-zero .cities-map-pin__dot{background:#8a8a8a}
+.cities-map-pin.active .cities-map-pin__dot{background:#111}
+.cities-map-pin__label{font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;background:rgba(255,255,255,.95);color:#222;border-radius:999px;padding:4px 9px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.cities-map-pin.active .cities-map-pin__label{background:#111;color:#fff}
+.cities-map-fallback{margin-top:10px;font-size:14px;color:#666}
+@media (max-width:640px){
+  .cities-grid{grid-template-columns:1fr}
+  #cities-russia-map{height:300px}
+  .cities-toolbar{flex-direction:column;align-items:stretch}
+  .cities-filter{min-width:0;width:100%}
+  .cities-geo-btn{justify-content:center}
+}
+
+/* Блок промокодов Яндекс Афиши на главной — как promo-home на сайте */
+.promo-codes-block{margin:22px 16px 4px}
+.mpromo-note{font-size:12.5px;color:#666;margin:6px 0 10px}
+.mpromo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #eee}
+.mpromo-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mpromo-discount{font-weight:700;font-size:14px}
+.mpromo-cond{font-size:12px;color:#888}
+.mpromo-code{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px dashed #bbb;background:#fff;font-family:'Roboto Slab',Georgia,serif;font-weight:700;font-size:13px;color:#222;cursor:pointer}
+.mpromo-code.copied{color:#fff;background:#3a3a3a;border-color:#3a3a3a;border-style:solid}
+.mpromo-cta{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.mpromo-apply{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:12px;background:linear-gradient(135deg,#FFCC00 0%,#FFD700 100%);color:#000;font-family:'Roboto Slab',Georgia,serif;font-weight:700;font-size:14px;text-decoration:none}
+.mpromo-apply--off{opacity:.55}
+.mpromo-adv{font-size:10.5px;color:#999}
+
+/* Пилюли таймлайна как на сайте + заголовки влево без иконок */
+.tl-pill--fresh{background:#fdecea;color:#d32f2f}
+.tl-pill--pricedrop{background:#eceff1;color:#455a64}
+.section-title{text-align:left}
+.promo-codes-block .section-title{font-family:'Cakra','Roboto Slab',Arial,sans-serif;font-size:24px;font-weight:700;display:flex;align-items:center;gap:8px;margin:14px 0 8px;color:var(--dark)}
+/* Weekday-варианты плашек календаря (как на сайте) */
+.calendar-date.selected .calendar-date__wd{color:rgba(30,30,30,.6)!important;-webkit-text-fill-color:rgba(30,30,30,.6)!important}
+.calendar-date--weekend .calendar-date__wd{color:var(--red)!important;-webkit-text-fill-color:var(--red)!important}
+.calendar-date--empty .calendar-date__wd{color:#bbb!important;-webkit-text-fill-color:#bbb!important}
+
+/* Плашки календаря как на сайте (body.homepage): выбранная и диапазон —
+   тёмные (#222) со светлым текстом; день — Roboto Slab. */
+.calendar-date.selected,.calendar-date.in-range{background:#222!important;color:#fff!important}
+.calendar-date.selected .calendar-date__day,.calendar-date.in-range .calendar-date__day{color:#fff!important;-webkit-text-fill-color:#fff!important}
+.calendar-date.selected .calendar-date__wd,.calendar-date.in-range .calendar-date__wd{color:rgba(255,255,255,.6)!important;-webkit-text-fill-color:rgba(255,255,255,.6)!important}
+.calendar-date.selected .calendar-date__wd.calendar-weekend,.calendar-date.in-range .calendar-date__wd.calendar-weekend{color:var(--pl-accent,#e14425)!important;-webkit-text-fill-color:var(--pl-accent,#e14425)!important}
+.calendar-date__day{font-family:'Roboto Slab',Georgia,serif}
+
+/* День недели в плашках ленты — Cakra (как заголовки календаря). */
+.calendar-date__wd{font-family:'Cakra','Roboto Slab',Arial,sans-serif}
+
+/* Деталка: бейдж просмотров слева сверху (как views-counter на сайте) */
+.detail__views-badge{position:absolute;top:12px;left:12px;z-index:5;background:rgba(0,0,0,.45);border-radius:8px;padding:.2rem .6rem;color:#fff;font-size:.8rem;display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
+/* Градиент-затемнялка hero: информация читается на любом фото */
+.detail__hero-overlay{background:linear-gradient(180deg,rgba(0,0,0,.38) 0%,rgba(0,0,0,.10) 34%,rgba(0,0,0,.62) 68%,rgba(0,0,0,.9) 100%);padding:84px 16px 24px}
+/* Лайк «горит» как на сайте: тёмный кружок, огненный градиент, мерцание, угли. */
+.card-like.liked,.detail__like.liked,.sheet-like.liked{background:rgba(38,30,26,.92)}
+.card-like.liked i,.detail__like.liked i,.sheet-like.liked i{color:#ff4d00;background:linear-gradient(135deg,#ff1a00 0%,#ff8a00 55%,#ffc400 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 4px rgba(255,120,30,.65));animation:fireFlicker 1.6s ease-in-out infinite}
+.card-like.liked::before,.card-like.liked::after,.detail__like.liked::before,.detail__like.liked::after,.sheet-like.liked::before,.sheet-like.liked::after{content:'';position:absolute;left:50%;bottom:55%;width:5px;height:5px;border-radius:50%;background:#ffcf7a;box-shadow:0 0 8px rgba(255,170,60,1),0 0 16px rgba(255,120,30,.9),0 0 26px rgba(255,80,0,.6);opacity:0;pointer-events:none;z-index:3}
+.card-like.liked::before,.detail__like.liked::before,.sheet-like.liked::before{--ember-x:-6px;animation:fireEmber 2.8s ease-out infinite}
+.card-like.liked::after,.detail__like.liked::after,.sheet-like.liked::after{--ember-x:7px;animation:fireEmber 2.8s ease-out 1.4s infinite}
+@keyframes fireFlicker{0%,100%{transform:scale(1) rotate(0deg)}25%{transform:scale(1.12) rotate(-3deg)}50%{transform:scale(.96) rotate(2deg)}75%{transform:scale(1.08) rotate(-1deg)}}
+@keyframes fireEmber{0%{opacity:0;transform:translate(0,0) scale(.6)}12%{opacity:.95}100%{opacity:0;transform:translate(var(--ember-x,6px),-22px) scale(.35)}}
+@media (prefers-reduced-motion:reduce){.card-like.liked i,.detail__like.liked i,.sheet-like.liked i{animation:none}.card-like.liked::before,.card-like.liked::after,.detail__like.liked::before,.detail__like.liked::after,.sheet-like.liked::before,.sheet-like.liked::after{animation:none}}
+/* Цифры календаря — Cakra; день недели подтянут к числу */
+.calendar-date__day{font-family:'Cakra','Roboto Slab',Arial,sans-serif;margin-bottom:1px}
+input::placeholder,textarea::placeholder{font-family:'Roboto Slab',Georgia,serif}
+
+/* Hero деталки: плавный градиент-затемнялка без резкой кромки, чуть темнее */
+.detail__hero-overlay{background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.78) 26%,rgba(0,0,0,.52) 52%,rgba(0,0,0,.24) 76%,rgba(0,0,0,.04) 100%);padding:96px 16px 24px}
+/* Цифры календаря — Cakra; день недели ближе к числу */
+.calendar-date__day{font-family:'Cakra','Roboto Slab',Arial,sans-serif;margin-bottom:1px}
+
+/* Во время поиска вертикальная плашка не закрывает результаты.
+   При выбранной дате плашку НЕ прячем: переключение вертикали должно
+   сохранять фильтр дат. */
+body.pl-searching .vert-bar{display:none!important}
+/* Вертикаль без событий в выбранных датах — неактивна. */
+.vert-pill.is-disabled,.afisha-opt.is-disabled{opacity:.35;pointer-events:none}
+
+/* Заголовок слайдера и чип с количеством — всегда одна строка:
+   заголовок ужимается с ellipsis, чип не переносится. */
+.horizontal-slider .section-title{flex-wrap:nowrap;min-width:0}
+.horizontal-slider .section-title .section-header-wrapper{flex:1 1 auto;min-width:0}
+.horizontal-slider .section-title .section-header-wrapper>i{flex:0 0 auto}
+.horizontal-slider .section-title .section-header-wrapper>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.section-count-badge{flex:0 0 auto;white-space:nowrap}
+.promo-codes-block .section-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:420px){
+  .horizontal-slider .section-title{font-size:20px}
+  .promo-codes-block .section-title{font-size:20px}
+}

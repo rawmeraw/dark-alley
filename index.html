@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Рок-клуб «Тёмная Аллея» — афиша концертов в Перми. Ближайшие события, карта, контакты. VK Mini App.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" href="./assets/img/alley-avatar.jpg" sizes="any">
+  <title>Рок-клуб «Тёмная Аллея» — афиша — VK Mini App</title>
+
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://permlive.ru">
+  <link rel="dns-prefetch" href="https://permlive.ru">
+
+  <!-- VK Bridge -->
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous">
+
+  <!-- Yandex Maps JS API v3 (карта площадки) -->
+  <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
+
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261218venue">
+  <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261218">
+</head>
+<body>
+  <header class="pl-header">
+    <div class="pl-header__inner">
+      <a class="pl-logo" href="./" id="pl-logo-home" aria-label="На главную">
+        <img class="pl-logo__img" src="./assets/img/alley-avatar.jpg" alt="Рок-клуб Тёмная Аллея" width="28" height="28">
+        <span class="pl-logo__text" id="header-venue-title">Рок-клуб Тёмная Аллея</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- АФИША -->
+    <section id="view-afisha" class="view view--active">
+      <div id="afisha-upcoming">
+        <div class="horizontal-slider upcoming">
+          <h2 class="section-title"><i class="fas fa-calendar-day"></i> <span>Ближайшие концерты</span></h2>
+          <div class="horizontal-slider-row" id="upcoming-row"></div>
+          <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
+          <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
+        </div>
+      </div>
+      <div id="afisha-past" style="display:none">
+        <div class="horizontal-slider">
+          <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span></h2>
+          <div class="horizontal-slider-row" id="past-row"></div>
+          <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
+          <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
+        </div>
+      </div>
+      <div id="afisha-empty" class="venue-empty" style="display:none">
+        <i class="fas fa-calendar-xmark"></i>
+        <p>Афиша пока пустая — загляните позже.</p>
+      </div>
+    </section>
+
+    <!-- КАРТА -->
+    <section id="view-map" class="view">
+      <div id="venue-map" class="venue-map"></div>
+      <div id="venue-map-card" class="venue-map-card" style="display:none"></div>
+      <div id="map-next" class="venue-map-next" style="display:none">
+        <h2 class="section-title"><i class="fas fa-forward"></i> <span>Ближайшие события</span></h2>
+        <div id="map-next-list"></div>
+      </div>
+    </section>
+
+    <!-- О ПЛОЩАДКЕ -->
+    <section id="view-about" class="view">
+      <div class="venue-about" id="venue-about"></div>
+    </section>
+
+    <!-- АДМИН -->
+    <section id="view-admin" class="view">
+      <div id="admin-login" class="venue-admin-login" style="display:none">
+        <h2 class="section-title"><i class="fas fa-lock"></i> <span>Вход для организатора</span></h2>
+        <p class="venue-hint">Управление концертами «Тёмной Аллеи». Войдите аккаунтом, привязанным к площадке.</p>
+        <form id="admin-login-form" class="venue-form">
+          <label>Логин или email<input type="text" name="username" required autocomplete="username"></label>
+          <label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
+          <button type="submit" class="pl-btn">Войти</button>
+          <p id="admin-login-error" class="venue-form-error" style="display:none"></p>
+        </form>
+      </div>
+      <div id="admin-panel" style="display:none">
+        <div class="venue-admin-head">
+          <h2 class="section-title"><i class="fas fa-sliders"></i> <span>Концерты площадки</span></h2>
+          <div class="venue-admin-actions">
+            <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus"></i> Добавить</button>
+            <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
+            <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost"><i class="fas fa-right-from-bracket"></i></button>
+          </div>
+        </div>
+        <div id="admin-events"></div>
+      </div>
+      <div id="admin-denied" class="venue-empty" style="display:none">
+        <i class="fas fa-user-lock"></i>
+        <p>Этот аккаунт не привязан к «Тёмной Аллее».<br>Попросите администратора назначить доступ.</p>
+        <button type="button" id="btn-admin-logout2" class="pl-btn pl-btn--light">Выйти</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Карточка события (sheet) -->
+  <div id="event-sheet-overlay" class="sheet-overlay"></div>
+  <div id="event-sheet" class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet__handle"></div>
+    <button class="sheet__close" aria-label="Закрыть">&times;</button>
+    <div id="sheet-content"></div>
+  </div>
+
+  <!-- Форма концерта (админ) -->
+  <div id="event-form-overlay" class="sheet-overlay"></div>
+  <div id="event-form-sheet" class="sheet venue-form-sheet" role="dialog" aria-modal="true">
+    <div class="sheet__handle"></div>
+    <button class="sheet__close" data-close-form aria-label="Закрыть">&times;</button>
+    <div id="event-form-content"></div>
+  </div>
+
+  <!-- Форма площадки (админ) -->
+  <div id="place-form-overlay" class="sheet-overlay"></div>
+  <div id="place-form-sheet" class="sheet venue-form-sheet" role="dialog" aria-modal="true">
+    <div class="sheet__handle"></div>
+    <button class="sheet__close" data-close-form aria-label="Закрыть">&times;</button>
+    <div id="place-form-content"></div>
+  </div>
+
+  <!-- Нижняя навигация -->
+  <nav class="pl-tabbar" role="tablist" aria-label="Навигация">
+    <button class="pl-tabbar__btn pl-tabbar__btn--active" data-tab="afisha" role="tab" aria-selected="true">
+      <i class="fa-solid fa-calendar-days"></i><span>Афиша</span>
+    </button>
+    <button class="pl-tabbar__btn" data-tab="map" role="tab" aria-selected="false">
+      <i class="fa-solid fa-map-location-dot"></i><span>Карта</span>
+    </button>
+    <button class="pl-tabbar__btn" data-tab="about" role="tab" aria-selected="false">
+      <i class="fa-solid fa-circle-info"></i><span>О клубе</span>
+    </button>
+    <button class="pl-tabbar__btn" data-tab="admin" role="tab" aria-selected="false">
+      <i class="fa-solid fa-gear"></i><span>Управление</span>
+    </button>
+  </nav>
+
+  <footer class="pl-footer venue-footer">
+    <p><a href="https://vk.com/club29932250" target="_blank" rel="noopener">Рок-клуб «Тёмная Аллея»</a> · Пермь, ул. Данщина, 4</p>
+    <p>Автор: Живое! — Афиша Пермь <a href="https://permlive.ru/">permlive.ru</a></p>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="pl-toast"></div>
+
+  <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
+  <script src="./assets/js/maps/venue-map.js?v=20261218" defer></script>
+  <script type="module" src="./assets/js/app.js?v=20261218"></script>
+</body>
+</html>
