@@ -38,7 +38,6 @@
       <nav class="pl-header-nav" id="header-nav" aria-label="Основная навигация">
         <a class="pl-header-link" href="#" data-nav="afisha"><i class="fa-solid fa-calendar-days"></i><span>Концерты</span></a>
         <a class="pl-header-link" href="#" data-nav="timeline"><i class="fa-solid fa-list-ul"></i><span>Таймлайн</span></a>
-        <a class="pl-header-link" href="#" data-nav="map"><i class="fa-solid fa-map-location-dot"></i><span>Карта</span></a>
         <a class="pl-header-link" href="#" data-nav="about"><i class="fa-solid fa-circle-info"></i><span>О клубе</span></a>
         <a class="pl-header-link" href="#" data-nav="login"><i class="fa-solid fa-right-to-bracket"></i><span>Войти</span></a>
       </nav>
@@ -48,6 +47,7 @@
   <main id="app">
     <!-- АФИША / КОНЦЕРТЫ -->
     <section id="view-afisha" class="view view--active">
+      <div id="afisha-hero" style="display:none"></div>
       <div id="afisha-upcoming">
         <div class="horizontal-slider upcoming">
           <h2 class="section-title"><span>Ближайшие концерты</span><a class="section-count-badge" id="upcoming-badge" style="display:none"></a></h2>
@@ -164,9 +164,6 @@
   <nav class="pl-tabbar" role="tablist" aria-label="Навигация">
     <button class="pl-tabbar__btn pl-tabbar__btn--active" data-tab="afisha" role="tab" aria-selected="true">
       <i class="fa-solid fa-calendar-days"></i><span>Афиша</span>
-    </button>
-    <button class="pl-tabbar__btn" data-tab="map" role="tab" aria-selected="false">
-      <i class="fa-solid fa-map-location-dot"></i><span>Карта</span>
     </button>
     <button class="pl-tabbar__btn" data-tab="timeline" role="tab" aria-selected="false">
       <i class="fa-solid fa-list-ul"></i><span>Таймлайн</span>

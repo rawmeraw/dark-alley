@@ -216,6 +216,7 @@ async function loadAfisha() {
   state.past = (past.ok ? (past.data.results || []) : []).map(normalizeApiConcertLight);
 
   renderAfishaSliders();
+  renderAfishaHero();
   const hasAny = state.upcoming.length || state.past.length;
   $('#afisha-empty').style.display = hasAny ? 'none' : '';
   $('#afisha-upcoming').style.display = state.upcoming.length ? '' : 'none';
@@ -1451,6 +1452,36 @@ async function initVkAccount(){
     // Сердечки на карточках дорисовываем только для привязанного аккаунта.
     if(state.hasAccount) renderAfishaSliders();
   }catch(e){ console.warn('vk account init failed', e); }
+}
+
+/* Hero на главной: если сегодня есть концерт — большая карточка
+   перед слайдерами (первый по времени). Клик → страница события. */
+function renderAfishaHero() {
+  const box = $('#afisha-hero');
+  if (!box) return;
+  const today = state.upcoming
+    .filter(c => c.date === state.todayISO)
+    .sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
+  if (!today.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const c = today[0];
+  const imgUrl = c.main_image ? optimizeMiniImage(c.main_image) : '';
+  const img = imgUrl
+    ? `<img class="venue-hero__img" src="${esc(imgUrl)}" alt="${esc(c.title)}">`
+    : `<div class="venue-hero__img venue-hero__img--ph"></div>`;
+  const meta = [
+    c.time ? String(c.time).slice(0, 5) : '',
+    c.price === 0 ? 'бесплатно' : (c.price ? `от ${c.price} руб.` : ''),
+  ].filter(Boolean).join(' · ');
+  box.innerHTML = `<a class="venue-hero" href="#/event/${esc(c.slug || '')}/" data-slug="${esc(c.slug || '')}">
+    ${img}
+    <div class="venue-hero__overlay">
+      <span class="venue-hero__badge"><i class="fa-solid fa-bolt"></i> Сегодня</span>
+      <h2 class="venue-hero__title">${esc(c.title)}</h2>
+      ${meta ? `<div class="venue-hero__meta">${esc(meta)}</div>` : ''}
+      <span class="venue-hero__cta">Подробнее <i class="fa-solid fa-arrow-right"></i></span>
+    </div>
+  </a>`;
+  box.style.display = '';
 }
 
 function renderAfishaSliders(){
