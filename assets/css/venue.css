@@ -65,7 +65,13 @@
 .venue-about__stat span{font-size:12px;color:var(--pl-muted)}
 
 /* --- карта --- */
-.venue-map{height:min(62vh,480px);min-height:300px;border-radius:16px;overflow:hidden;margin:8px 0 12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.venue-map{position:relative;height:min(62vh,480px);min-height:300px;border-radius:16px;overflow:hidden;margin:8px 0 12px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+/* В тёмной теме подложка под логотип «Яндекс» слева внизу —
+   на тёмном фоне приложения он не читается. */
+[data-theme="dark"] .venue-map::after{
+  content:'';position:absolute;left:8px;bottom:8px;width:160px;height:36px;
+  background:rgba(255,255,255,.88);border-radius:8px;pointer-events:none;z-index:6;
+}
 #afisha-map{margin-top:20px}
 .venue-add-plus{transform:translateY(2px)}
 .venue-map-card{
@@ -165,6 +171,17 @@
 .venue-admin-head .section-title{margin:14px 0 0}
 .venue-admin-actions{display:flex;gap:8px;flex-wrap:wrap}
 .venue-admin-actions .pl-btn{flex:1;min-width:0;justify-content:center}
+/* «Добавить концерт»/«Площадка» — отдельная секция на всю ширину
+   под переключателями темы и названия. */
+.venue-admin-actions--solo{margin:6px 0 16px}
+.venue-admin-logout{margin-top:18px;width:100%;justify-content:center;color:var(--pl-muted)}
+/* Кликабельная строка концерта в админке → публичная деталка. */
+.venue-admin-event--link{cursor:pointer}
+.venue-admin-event--link .venue-admin-event__title{text-decoration:underline;text-decoration-style:dashed;text-underline-offset:3px;text-decoration-color:rgba(0,0,0,.25)}
+.venue-admin-event--link:hover .venue-admin-event__title{text-decoration-color:rgba(0,0,0,.6)}
+/* <button class="pl-btn"> не наследует шрифт страницы — иначе
+   «На карте» выглядит мельче, чем «Маршрут» (<a>). */
+button.pl-btn{font-family:inherit;font-size:inherit}
 .venue-admin-actions .pl-btn--ghost{flex:0 0 auto;padding:10px 14px}
 @media(min-width:640px){
   .venue-admin-head{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}

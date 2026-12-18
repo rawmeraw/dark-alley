@@ -378,7 +378,8 @@ function renderTimelineView() {
         return isPast ? -d : d;
       })
       .map(c => {
-        const meta = [c.place?.name, c.tags?.[0]?.name, c.price ? `${c.price} руб.` : ''].filter(Boolean).join(' › ');
+        // Площадку не показываем — приложение и есть одна площадка.
+        const meta = [c.tags?.[0]?.name, c.price ? `${c.price} руб.` : ''].filter(Boolean).join(' › ');
         return `<div class="schedule-event" data-slug="${esc(c.slug || '')}">
           <span class="schedule-time">${esc((c.time || '').slice(0, 5))}</span>
           <span class="schedule-title">${esc(c.title)}${c.is_cancelled ? ' <span class="venue-flag venue-flag--off">отменён</span>' : ''}</span>
@@ -529,7 +530,9 @@ function updateHeaderAuth() {
   const link = $('#header-login-link');
   const tabBtn = $('#tabbar-login-btn');
   if (!link && !tabBtn) return;
-  const authed = state.isManager && state.username;
+  // Ник показываем сразу по сохранённым токену+логину — checkManager
+  // позже подтвердит или очистит, если токен протух.
+  const authed = !!(state.username && state.token);
   const span = link && link.querySelector('span');
   const icon = link && link.querySelector('i');
   if (authed) {
@@ -573,18 +576,17 @@ function fmtAdminMeta(c) {
     .filter(Boolean).join(' · ');
 }
 
-async function loadAdminEvents() {
-  const box = $('#admin-events');
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
-  if (!resp.ok) { box.innerHTML = '<div class="venue-empty"><p>Не удалось загрузить список.</p></div>'; return; }
-  const events = resp.data.results || [];
-  formEvents = events;
-  if (!events.length) {
-    box.innerHTML = '<div class="venue-empty"><i class="fas fa-calendar-plus"></i><p>Концертов пока нет — добавьте первый.</p></div>';
-    return;
-  }
-  box.innerHTML = events.map(c => `
-    <div class="venue-admin-event" data-id="${c.id}">
+/* Список концертов в админке: infinite scroll по 15 штук,
+   название кликабельно — открывает публичную деталку. */
+const ADMIN_CHUNK = 15;
+let adminEventsAll = [];
+let adminShown = 0;
+let adminScrollBound = false;
+
+function adminEventRowHTML(c) {
+  const slug = c.slug || '';
+  return `
+    <div class="venue-admin-event${slug ? ' venue-admin-event--link' : ''}" data-id="${c.id}"${slug ? ` data-slug="${esc(slug)}" tabindex="0" role="link"` : ''}>
       ${c.image ? `<img class="venue-admin-event__thumb" src="${esc(c.image)}" alt="">` : '<div class="venue-admin-event__thumb"><i class="fas fa-music"></i></div>'}
       <div class="venue-admin-event__info">
         <p class="venue-admin-event__title">${esc(c.title)}</p>
@@ -598,11 +600,59 @@ async function loadAdminEvents() {
         ${c.date && c.date < state.todayISO ? '' : `<button type="button" class="venue-icon-btn" data-edit="${c.id}" aria-label="Редактировать"><i class="fas fa-pen"></i></button>`}
         <button type="button" class="venue-icon-btn venue-icon-btn--danger" data-del="${c.id}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
       </div>
-    </div>`).join('');
+    </div>`;
+}
+
+function bindAdminRows(box) {
+  box.querySelectorAll('.venue-admin-event--link').forEach(row => {
+    if (row.dataset.bound) return;
+    row.dataset.bound = '1';
+    const open = () => { if (row.dataset.slug) openDetail(row.dataset.slug); };
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+  });
   box.querySelectorAll('[data-edit]').forEach(b =>
     b.addEventListener('click', () => openEventForm(Number(b.dataset.edit))));
   box.querySelectorAll('[data-del]').forEach(b =>
     b.addEventListener('click', () => deleteEvent(Number(b.dataset.del))));
+}
+
+function renderAdminChunk() {
+  const box = $('#admin-events');
+  const slice = adminEventsAll.slice(adminShown, adminShown + ADMIN_CHUNK);
+  if (!slice.length) return;
+  adminShown += slice.length;
+  box.insertAdjacentHTML('beforeend', slice.map(adminEventRowHTML).join(''));
+  bindAdminRows(box);
+}
+
+function onAdminScroll() {
+  if (state.tab !== 'login' || adminShown >= adminEventsAll.length) return;
+  const panel = $('#admin-panel');
+  if (!panel || panel.style.display === 'none') return;
+  if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 600) {
+    renderAdminChunk();
+  }
+}
+
+async function loadAdminEvents() {
+  const box = $('#admin-events');
+  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
+  if (!resp.ok) { box.innerHTML = '<div class="venue-empty"><p>Не удалось загрузить список.</p></div>'; return; }
+  const events = resp.data.results || [];
+  formEvents = events;
+  adminEventsAll = events;
+  adminShown = 0;
+  box.innerHTML = '';
+  if (!events.length) {
+    box.innerHTML = '<div class="venue-empty"><i class="fas fa-calendar-plus"></i><p>Концертов пока нет — добавьте первый.</p></div>';
+    return;
+  }
+  renderAdminChunk();
+  if (!adminScrollBound) {
+    adminScrollBound = true;
+    window.addEventListener('scroll', onAdminScroll, { passive: true });
+  }
 }
 
 /* --- удаление --- */
@@ -1482,7 +1532,7 @@ function renderDetail(c, isFull){
     ${bandsHTML}
     <div class="detail__actions">
       ${routeHref? `<a class="pl-btn detail-route--yandex" href="${routeHref}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> Маршрут</a>`:''}
-      <button class="pl-btn detail-route--yandex" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
+      <button class="pl-btn pl-btn--secondary" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
     </div>
     ${descHTML? `<div class="detail__desc">${descHTML}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
     ${othersHTML}
@@ -1727,7 +1777,10 @@ document.addEventListener('click', function(e){
   applyTheme(state.theme);
   setNameMode(state.nameMode);
   wireDetailNav();
-  await Promise.all([loadVenue(), loadAfisha(), initVkAccount()]);
+  await Promise.all([loadVenue(), loadAfisha()]);
+  // VK-инициализацию не ждём: вне клиента VK bridge.send может висеть,
+  // и тогда checkManager ниже никогда не выполнится.
+  initVkAccount();
   // Диплинк #/event/<slug>/ — открыть деталку (как в vkminiapp_new).
   const m = location.hash.match(/^#\/event\/([^\/]+)\/?$/);
   if (m && m[1]) { openDetail(m[1], false); }

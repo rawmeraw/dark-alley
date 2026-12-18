@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219g">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219h">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219g">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219h">
 </head>
 <body>
   <header class="pl-header">
@@ -121,15 +121,15 @@
             <button type="button" class="tl-pill" data-name-mode="short">Краткое</button>
           </div>
         </div>
+        <div class="venue-admin-actions venue-admin-actions--solo">
+          <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus venue-add-plus"></i> Добавить концерт</button>
+          <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
+        </div>
         <div class="venue-admin-head">
           <h2 class="section-title"><span>Концерты площадки</span></h2>
-          <div class="venue-admin-actions">
-            <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus venue-add-plus"></i> Добавить концерт</button>
-            <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
-            <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost" aria-label="Выйти"><i class="fas fa-right-from-bracket"></i></button>
-          </div>
         </div>
         <div id="admin-events"></div>
+        <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost venue-admin-logout"><i class="fas fa-right-from-bracket"></i> Выйти</button>
       </div>
       <div id="admin-denied" class="venue-empty" style="display:none">
         <p>Этот аккаунт не привязан к «Тёмной Аллее».<br>Попросите администратора назначить доступ.</p>
@@ -185,7 +185,7 @@
   <div id="toast" class="pl-toast"></div>
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
-  <script src="./assets/js/maps/venue-map.js?v=20261219g" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219g"></script>
+  <script src="./assets/js/maps/venue-map.js?v=20261219h" defer></script>
+  <script type="module" src="./assets/js/app.js?v=20261219h"></script>
 </body>
 </html>
