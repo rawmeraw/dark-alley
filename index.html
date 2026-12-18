@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219c">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219d">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219c">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219d">
 </head>
 <body>
   <header class="pl-header">
@@ -38,8 +38,8 @@
       <nav class="pl-header-nav" id="header-nav" aria-label="Основная навигация">
         <a class="pl-header-link" href="#" data-nav="afisha"><i class="fa-solid fa-calendar-days"></i><span>Концерты</span></a>
         <a class="pl-header-link" href="#" data-nav="timeline"><i class="fa-solid fa-list-ul"></i><span>Таймлайн</span></a>
-        <a class="pl-header-link" href="#" data-nav="about"><i class="fa-solid fa-circle-info"></i><span>О клубе</span></a>
-        <a class="pl-header-link" href="#" data-nav="login"><i class="fa-solid fa-right-to-bracket"></i><span>Войти</span></a>
+        <a class="pl-header-link" href="#" data-nav="about"><i class="fa-solid fa-circle-info"></i><span>Информация</span></a>
+        <a class="pl-header-link" href="#" data-nav="login" id="header-login-link"><i class="fa-solid fa-right-to-bracket"></i><span>Профиль</span></a>
       </nav>
     </div>
   </header>
@@ -163,16 +163,16 @@
   <!-- Нижняя навигация (мобильная, как в vkminiapp) -->
   <nav class="pl-tabbar" role="tablist" aria-label="Навигация">
     <button class="pl-tabbar__btn pl-tabbar__btn--active" data-tab="afisha" role="tab" aria-selected="true">
-      <i class="fa-solid fa-calendar-days"></i><span>Афиша</span>
+      <i class="fa-solid fa-calendar-days"></i><span>Концерты</span>
     </button>
     <button class="pl-tabbar__btn" data-tab="timeline" role="tab" aria-selected="false">
       <i class="fa-solid fa-list-ul"></i><span>Таймлайн</span>
     </button>
     <button class="pl-tabbar__btn" data-tab="about" role="tab" aria-selected="false">
-      <i class="fa-solid fa-circle-info"></i><span>О клубе</span>
+      <i class="fa-solid fa-circle-info"></i><span>Информация</span>
     </button>
     <button class="pl-tabbar__btn" data-tab="login" role="tab" aria-selected="false">
-      <i class="fa-solid fa-right-to-bracket"></i><span>Войти</span>
+      <i class="fa-solid fa-user"></i><span>Профиль</span>
     </button>
   </nav>
 
@@ -186,6 +186,6 @@
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219c"></script>
+  <script type="module" src="./assets/js/app.js?v=20261219d"></script>
 </body>
 </html>

@@ -15,6 +15,7 @@ const TICKET_CLICK_SOURCE = 'vkapp';
 const PLACE_SLUG = 'dark_alley';
 const VENUE_NAME = 'Тёмная Аллея';
 const TOKEN_KEY = 'dark_alley_token';
+const USERNAME_KEY = 'dark_alley_username';
 // Как на сайте и в vkminiapp_new: слайдер — не больше 10 карточек,
 // остальные предстоящие уходят в таймлайн «Вся афиша».
 const SLIDER_LIMIT = 10;
@@ -29,6 +30,7 @@ const state = {
   upcoming: [],
   past: [],
   token: localStorage.getItem(TOKEN_KEY) || '',
+  username: localStorage.getItem(USERNAME_KEY) || '',
   isManager: false,
   // деталка (порт из vkminiapp_new)
   todayISO: toISO(new Date()),
@@ -55,6 +57,7 @@ function esc(s) {
 
 const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const WD = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const WD_SHORT = ['вс','пн','вт','ср','чт','пт','сб'];
 
 function parseISO(s) {
   const [y, m, d] = String(s || '').split('-').map(Number);
@@ -70,7 +73,7 @@ function fmtDate(iso) {
 function fmtDateTime(iso, time) {
   const d = parseISO(iso); if (!d) return '';
   const t = time ? ` ${String(time).slice(0, 5)}` : '';
-  return `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${t}`;
+  return `${WD_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${t}`;
 }
 function fmtPrice(c) {
   if (c.price === 0) return 'бесплатно';
@@ -279,7 +282,7 @@ function renderTimelineView() {
     const d = parseISO(date);
     const label = isToday ? 'Сегодня'
       : isTomorrow ? 'Завтра'
-      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== curYear ? ' ' + d.getFullYear() : ''}`;
+      : `${WD_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== curYear ? ' ' + d.getFullYear() : ''}`;
     const rows = groups[date]
       .slice()
       .sort((a, b) => {
@@ -423,10 +426,30 @@ $$('[data-name-mode]').forEach(b =>
 function adminToken() { return state.token; }
 
 async function checkManager() {
-  if (!state.token) { state.isManager = false; return false; }
+  if (!state.token) { state.isManager = false; updateHeaderAuth(); return false; }
   const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
   state.isManager = resp.ok;
+  if (!state.isManager) { state.username = ''; localStorage.removeItem(USERNAME_KEY); }
+  updateHeaderAuth();
   return state.isManager;
+}
+
+/* Шапка: после входа вместо «Профиль» показываем имя менеджера,
+   как на сайте — ссылка ведёт на ту же вкладку управления. */
+function updateHeaderAuth() {
+  const link = $('#header-login-link');
+  if (!link) return;
+  const span = link.querySelector('span');
+  const icon = link.querySelector('i');
+  if (state.isManager && state.username) {
+    span.textContent = state.username;
+    icon.className = 'fa-solid fa-user';
+    link.title = 'Кабинет организатора';
+  } else {
+    span.textContent = 'Профиль';
+    icon.className = 'fa-solid fa-right-to-bracket';
+    link.title = '';
+  }
 }
 
 function showAdminState() {
@@ -470,9 +493,8 @@ async function loadAdminEvents() {
         <p class="venue-admin-event__title">${esc(c.title)}</p>
         <div class="venue-admin-event__meta">${esc(fmtAdminMeta(c))}</div>
         <div class="venue-admin-event__flags">
-          ${c.is_published ? '' : '<span class="venue-flag venue-flag--off">Черновик</span>'}
+          ${c.is_published ? '' : '<span class="venue-flag venue-flag--off">Не опубликовано</span>'}
           ${c.is_cancelled ? '<span class="venue-flag venue-flag--off">Отменён</span>' : ''}
-          ${c.is_sold_out ? '<span class="venue-flag">Распродано</span>' : ''}
         </div>
       </div>
       <div class="venue-admin-event__btns">
@@ -524,7 +546,6 @@ function openEventForm(id) {
       <label>Ссылка-источник<input type="text" name="link" value="${esc(c?.link || '')}" placeholder="https://…"></label>
       <label class="venue-form-check"><input type="checkbox" name="is_published" ${!c || c.is_published ? 'checked' : ''}> Опубликовано</label>
       <label class="venue-form-check"><input type="checkbox" name="is_cancelled" ${c?.is_cancelled ? 'checked' : ''}> Отменён</label>
-      <label class="venue-form-check"><input type="checkbox" name="is_sold_out" ${c?.is_sold_out ? 'checked' : ''}> Билеты распроданы</label>
       <p class="venue-form-error" id="event-form-error" style="display:none"></p>
       <button type="submit" class="pl-btn">${c ? 'Сохранить' : 'Создать'}</button>
     </form>`;
@@ -547,7 +568,6 @@ async function submitEventForm(ev, id) {
     link: f.get('link'),
     is_published: f.get('is_published') === 'on',
     is_cancelled: f.get('is_cancelled') === 'on',
-    is_sold_out: f.get('is_sold_out') === 'on',
   };
   const resp = await api(
     `/venue/${PLACE_SLUG}/manage/events/${id ? id + '/' : ''}`,
@@ -635,8 +655,11 @@ async function adminLogout() {
     try { await api('/auth/logout', { method: 'POST' }); } catch (e) {}
   }
   state.token = '';
+  state.username = '';
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USERNAME_KEY);
   state.isManager = false;
+  updateHeaderAuth();
   renderAdmin();
 }
 $('#btn-admin-logout')?.addEventListener('click', adminLogout);
@@ -658,7 +681,9 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
     return;
   }
   state.token = data.token;
+  state.username = data.username || f.get('username');
   localStorage.setItem(TOKEN_KEY, state.token);
+  localStorage.setItem(USERNAME_KEY, state.username);
   errEl.style.display = 'none';
   await renderAdmin();
 });
@@ -716,7 +741,7 @@ function shortMonthRu(dateObj){
   const m=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
   return m[dateObj.getMonth()];
 }
-function fmtWeekday(d){ return WD[d.getDay()]; }
+function fmtWeekday(d){ return WD_SHORT[d.getDay()]; }
 function fmtDay(d){ return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
 function fmtHeaderDate(d){
   if(toISO(d)===state.todayISO) return 'Сегодня';
@@ -823,6 +848,7 @@ function normalizeApiConcertLight(c){
     cached_rating: String(c.cached_rating||c.rating||c.display_rating||'3.0'), display_rating: String(c.display_rating||c.rating||c.cached_rating||'3.0'),
     is_paid: !!c.is_paid, tickets:c.tickets||'', tags: c.tags||[], description:c.description||'',
     is_sold_out: !!c.is_sold_out, is_cancelled: !!c.is_cancelled,
+    is_published: c.is_published !== false,
     is_pushkin_card: !!c.is_pushkin_card,
     likes_total: Number(c.likes_total||0),
     date_added: c.date_added||null, views_total: Number(c.views_total||0),
@@ -850,8 +876,11 @@ function cardBrandLogo(brand, cls){
 }
 function cardBadgesHTML(c){
   let out='';
-  if(c.is_sold_out && !c.is_cancelled)
-    out += '<div class="card-badge sold-out-badge" title="Все билеты распроданы"><i class="fa-solid fa-ticket"></i> Билеты закончились</div>';
+  // «Распродано» как понятия нет — статус только «опубликовано/нет».
+  // Публичная афиша черновики не отдаёт, поэтому бейдж виден лишь там,
+  // где is_published явно false.
+  if(c.is_published === false)
+    out += '<div class="card-badge sold-out-badge" title="Концерт не опубликован"><i class="fa-solid fa-eye-slash"></i> Не опубликовано</div>';
   if(c.is_pushkin_card)
     out += '<div class="card-badge pushkin-badge" title="Можно оплатить Пушкинской картой"><i class="fa-solid fa-ticket"></i> Пушкинская карта</div>';
   return out;
@@ -910,7 +939,7 @@ function ticketBtnHTML(tickets, price, vendor, cid, offers){
   return html;
 }
 function cardBuyChipHTML(c){
-  if(c.is_sold_out || c.is_cancelled) return '';
+  if(c.is_cancelled) return '';
   const brand = c.ticket_brand || '';
   const url = c.ticket_url || c.tickets || '';
   if(!url) return '';
@@ -954,11 +983,11 @@ function cardHTML(c, opts={}){
   const slug = c.slug || extractSlug(c.url||'');
   const href = slug ? `#/event/${esc(slug)}/` : '#';
   const dObj = parseISO(c.date);
-  // Клуб один — название площадки на карточке не нужно; дата полным
-  // форматом: «Вторник, 23 декабря» (+ время, если есть).
+  // Клуб один — название площадки на карточке не нужно; дата с кратким
+  // днём недели: «пт, 23 декабря» (+ время, если есть).
   let dateText='';
   if(dObj && !isNaN(dObj)){
-    dateText = `${WD[dObj.getDay()]}, ${dObj.getDate()} ${MONTHS[dObj.getMonth()]}`;
+    dateText = `${WD_SHORT[dObj.getDay()]}, ${dObj.getDate()} ${MONTHS[dObj.getMonth()]}`;
     if(c.time) dateText += ' ' + String(c.time).slice(0,5);
   }
   const heart = state.hasAccount
@@ -1305,7 +1334,8 @@ function renderDetail(c, isFull){
   const coords = c.place?.coordinates || '';
   const routeHref = coords ? `https://yandex.ru/maps/?rtext=~${esc(coords)}` : '';
   const tickets = c.tickets || '';
-  const pricePart = c.price===0 ? ' › Бесплатно' : (c.price ? ` › от ${c.price}руб.` : '');
+  // Цена в «крошках» не нужна, если есть кнопка покупки — она её уже показывает.
+  const pricePart = tickets ? '' : (c.price===0 ? ' › Бесплатно' : (c.price ? ` › от ${c.price}руб.` : ''));
   const infoStr = [datePart||'Дата уточняется', venuePart||''].filter(Boolean).join(' › ') + pricePart;
   const srcLink = c.source_link || c.link || '';
   const bands = (c.bands||[]).filter(b=>b && b.name);

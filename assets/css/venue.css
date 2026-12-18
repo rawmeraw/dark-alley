@@ -176,9 +176,9 @@
 [data-theme="dark"] .venue-about__stat,
 [data-theme="dark"] .venue-map-card,
 [data-theme="dark"] .venue-admin-event,
-[data-theme="dark"] .venue-theme-card,
 [data-theme="dark"] .horizontal-slider-arrow,
 [data-theme="dark"] .detail__back{background:#1e1f26}
+[data-theme="dark"] .detail__back{color:#ececf1;border:1px solid #3a3b45}
 [data-theme="dark"] .schedule-day-title{background:var(--bg)}
 [data-theme="dark"] .tl-pills{background:var(--bg)}
 [data-theme="dark"] .schedule-event{background:#23242b;border-color:rgba(255,255,255,.08)}
