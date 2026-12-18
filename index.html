@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219a">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219b">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219a">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219b">
 </head>
 <body>
   <header class="pl-header">
@@ -34,15 +34,23 @@
         <img class="pl-logo__img" src="./assets/img/alley-avatar.jpg" alt="Рок-клуб Тёмная Аллея" width="28" height="28">
         <span class="pl-logo__text" id="header-venue-title">Рок-клуб Тёмная Аллея</span>
       </a>
+      <!-- Меню для десктопа (на мобильном скрыто CSS'ом, как в vkminiapp) -->
+      <nav class="pl-header-nav" id="header-nav" aria-label="Основная навигация">
+        <a class="pl-header-link" href="#" data-nav="afisha"><i class="fa-solid fa-calendar-days"></i><span>Концерты</span></a>
+        <a class="pl-header-link" href="#" data-nav="timeline"><i class="fa-solid fa-list-ul"></i><span>Таймлайн</span></a>
+        <a class="pl-header-link" href="#" data-nav="map"><i class="fa-solid fa-map-location-dot"></i><span>Карта</span></a>
+        <a class="pl-header-link" href="#" data-nav="about"><i class="fa-solid fa-circle-info"></i><span>О клубе</span></a>
+        <a class="pl-header-link" href="#" data-nav="login"><i class="fa-solid fa-right-to-bracket"></i><span>Войти</span></a>
+      </nav>
     </div>
   </header>
 
   <main id="app">
-    <!-- АФИША -->
+    <!-- АФИША / КОНЦЕРТЫ -->
     <section id="view-afisha" class="view view--active">
       <div id="afisha-upcoming">
         <div class="horizontal-slider upcoming">
-          <h2 class="section-title"><i class="fas fa-calendar-day"></i> <span>Ближайшие концерты</span><a class="section-count-badge" id="upcoming-badge" style="display:none"></a></h2>
+          <h2 class="section-title"><span>Ближайшие концерты</span><a class="section-count-badge" id="upcoming-badge" style="display:none"></a></h2>
           <div class="horizontal-slider-row" id="upcoming-row"></div>
           <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
           <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
@@ -50,25 +58,28 @@
       </div>
       <div id="afisha-past" style="display:none">
         <div class="horizontal-slider">
-          <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span><a class="section-count-badge" id="past-badge" style="display:none"></a></h2>
+          <h2 class="section-title"><span>Прошедшие концерты</span><a class="section-count-badge" id="past-badge" style="display:none"></a></h2>
           <div class="horizontal-slider-row" id="past-row"></div>
           <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
           <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
         </div>
       </div>
       <div id="afisha-empty" class="venue-empty" style="display:none">
-        <i class="fas fa-calendar-xmark"></i>
         <p>Афиша пока пустая — загляните позже.</p>
       </div>
+    </section>
 
-      <!-- Таймлайн: вся афиша (как на сайте) -->
-      <div id="afisha-timeline" class="timeline-wrap" style="display:none">
-        <h2 class="section-title"><i class="fas fa-list-ul"></i> <span>Вся афиша</span></h2>
-        <div id="concert-container"></div>
+    <!-- ТАЙМЛАЙН (отдельная страница, как в vkminiapp) -->
+    <section id="view-timeline" class="view">
+      <div class="tl-pills" id="tl-pills">
+        <button type="button" class="tl-pill tl-pill--all is-active" data-tl-scope="upcoming"><i class="fa-solid fa-calendar-day"></i> Предстоящие</button>
+        <button type="button" class="tl-pill" data-tl-scope="past"><i class="fa-solid fa-clock-rotate-left"></i> Прошедшие</button>
       </div>
-      <div id="afisha-past-timeline" class="timeline-wrap" style="display:none">
-        <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span></h2>
-        <div id="concert-container-past"></div>
+      <div id="timeline-wrap" class="timeline-wrap">
+        <div id="concert-container"></div>
+        <div id="timeline-empty" class="timeline-empty" style="display:none">
+          <p><i class="fas fa-calendar-xmark"></i> <span id="timeline-empty-text">На эту дату концертов нет</span></p>
+        </div>
       </div>
     </section>
 
@@ -77,7 +88,7 @@
       <div id="venue-map" class="venue-map"></div>
       <div id="venue-map-card" class="venue-map-card" style="display:none"></div>
       <div id="map-next" class="venue-map-next" style="display:none">
-        <h2 class="section-title"><i class="fas fa-forward"></i> <span>Ближайшие события</span></h2>
+        <h2 class="section-title"><span>Ближайшие события</span></h2>
         <div id="map-next-list"></div>
       </div>
     </section>
@@ -87,15 +98,18 @@
       <div class="venue-about" id="venue-about"></div>
     </section>
 
-    <!-- ДЕТАЛЬ СОБЫТИЯ (полная страница, как в vkminiapp_new) -->
-    <section id="view-detail" class="view">
-      <div id="detail-content"></div>
-    </section>
+    <!-- ВОЙТИ / УПРАВЛЕНИЕ -->
+    <section id="view-login" class="view">
+      <div class="venue-theme-card">
+        <h2 class="section-title"><span>Тема оформления</span></h2>
+        <div class="venue-theme-pills" role="group" aria-label="Тема приложения">
+          <button type="button" class="tl-pill" data-theme-set="light"><i class="fa-solid fa-sun"></i> Светлая</button>
+          <button type="button" class="tl-pill" data-theme-set="dark"><i class="fa-solid fa-moon"></i> Тёмная</button>
+        </div>
+      </div>
 
-    <!-- АДМИН -->
-    <section id="view-admin" class="view">
       <div id="admin-login" class="venue-admin-login" style="display:none">
-        <h2 class="section-title"><i class="fas fa-lock"></i> <span>Вход для организатора</span></h2>
+        <h2 class="section-title"><span>Вход для организатора</span></h2>
         <p class="venue-hint">Управление концертами «Тёмной Аллеи». Войдите аккаунтом, привязанным к площадке.</p>
         <form id="admin-login-form" class="venue-form">
           <label>Логин или email<input type="text" name="username" required autocomplete="username"></label>
@@ -106,32 +120,39 @@
       </div>
       <div id="admin-panel" style="display:none">
         <div class="venue-admin-head">
-          <h2 class="section-title"><i class="fas fa-sliders"></i> <span>Концерты площадки</span></h2>
+          <h2 class="section-title"><span>Концерты площадки</span></h2>
           <div class="venue-admin-actions">
             <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus"></i> Добавить</button>
             <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
             <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost"><i class="fas fa-right-from-bracket"></i></button>
           </div>
         </div>
+        <div class="venue-name-mode">
+          <span class="venue-name-mode__label">Название в шапке:</span>
+          <button type="button" class="tl-pill" data-name-mode="full"><i class="fa-solid fa-heading"></i> Полное</button>
+          <button type="button" class="tl-pill" data-name-mode="short"><i class="fa-solid fa-heading"></i> Краткое</button>
+        </div>
         <div id="admin-events"></div>
       </div>
       <div id="admin-denied" class="venue-empty" style="display:none">
-        <i class="fas fa-user-lock"></i>
         <p>Этот аккаунт не привязан к «Тёмной Аллее».<br>Попросите администратора назначить доступ.</p>
         <button type="button" id="btn-admin-logout2" class="pl-btn pl-btn--light">Выйти</button>
       </div>
     </section>
+
+    <!-- ФОРМА КОНЦЕРТА (отдельная страница) -->
+    <section id="view-eventform" class="view">
+      <button type="button" class="detail__back" id="btn-eventform-back"><i class="fa-solid fa-arrow-left"></i> Назад</button>
+      <div id="event-form-page"></div>
+    </section>
+
+    <!-- ДЕТАЛЬ СОБЫТИЯ (полная страница, как в vkminiapp_new) -->
+    <section id="view-detail" class="view">
+      <div id="detail-content"></div>
+    </section>
   </main>
 
-  <!-- Форма концерта (админ) -->
-  <div id="event-form-overlay" class="sheet-overlay"></div>
-  <div id="event-form-sheet" class="sheet venue-form-sheet" role="dialog" aria-modal="true">
-    <div class="sheet__handle"></div>
-    <button class="sheet__close" data-close-form aria-label="Закрыть">&times;</button>
-    <div id="event-form-content"></div>
-  </div>
-
-  <!-- Форма площадки (админ) -->
+  <!-- Форма площадки (админ, шторка) -->
   <div id="place-form-overlay" class="sheet-overlay"></div>
   <div id="place-form-sheet" class="sheet venue-form-sheet" role="dialog" aria-modal="true">
     <div class="sheet__handle"></div>
@@ -139,7 +160,7 @@
     <div id="place-form-content"></div>
   </div>
 
-  <!-- Нижняя навигация -->
+  <!-- Нижняя навигация (мобильная, как в vkminiapp) -->
   <nav class="pl-tabbar" role="tablist" aria-label="Навигация">
     <button class="pl-tabbar__btn pl-tabbar__btn--active" data-tab="afisha" role="tab" aria-selected="true">
       <i class="fa-solid fa-calendar-days"></i><span>Афиша</span>
@@ -147,11 +168,14 @@
     <button class="pl-tabbar__btn" data-tab="map" role="tab" aria-selected="false">
       <i class="fa-solid fa-map-location-dot"></i><span>Карта</span>
     </button>
+    <button class="pl-tabbar__btn" data-tab="timeline" role="tab" aria-selected="false">
+      <i class="fa-solid fa-list-ul"></i><span>Таймлайн</span>
+    </button>
     <button class="pl-tabbar__btn" data-tab="about" role="tab" aria-selected="false">
       <i class="fa-solid fa-circle-info"></i><span>О клубе</span>
     </button>
-    <button class="pl-tabbar__btn" data-tab="admin" role="tab" aria-selected="false">
-      <i class="fa-solid fa-gear"></i><span>Управление</span>
+    <button class="pl-tabbar__btn" data-tab="login" role="tab" aria-selected="false">
+      <i class="fa-solid fa-right-to-bracket"></i><span>Войти</span>
     </button>
   </nav>
 
@@ -165,6 +189,6 @@
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219a"></script>
+  <script type="module" src="./assets/js/app.js?v=20261219b"></script>
 </body>
 </html>

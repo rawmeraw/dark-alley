@@ -18,6 +18,8 @@ const TOKEN_KEY = 'dark_alley_token';
 // Как на сайте и в vkminiapp_new: слайдер — не больше 10 карточек,
 // остальные предстоящие уходят в таймлайн «Вся афиша».
 const SLIDER_LIMIT = 10;
+const THEME_KEY = 'dark_alley_theme';
+const NAME_MODE_KEY = 'dark_alley_name_mode';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -38,6 +40,10 @@ const state = {
   hasAccount: false,
   vkUserId: null,
   vkParams: null,
+  // навигация / таймлайн / тема
+  timelineScope: 'upcoming',
+  theme: localStorage.getItem(THEME_KEY) || 'light',
+  nameMode: localStorage.getItem(NAME_MODE_KEY) || 'full',
 };
 
 /* ---------- helpers ---------- */
@@ -93,10 +99,22 @@ async function api(path, opts = {}) {
   return { ok: resp.ok, status: resp.status, data };
 }
 
+/* ---------- тема оформления (светлая/тёмная) ---------- */
+
+function applyTheme(t) {
+  state.theme = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = state.theme;
+  try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) {}
+  $$('[data-theme-set]').forEach(b =>
+    b.classList.toggle('is-active', b.dataset.themeSet === state.theme));
+}
+$$('[data-theme-set]').forEach(b =>
+  b.addEventListener('click', () => applyTheme(b.dataset.themeSet)));
+
 /* ---------- табы ---------- */
 
 function showTab(name) {
-  // Тап по таббару из открытой деталки — выходим из неё.
+  // Тап по таббару/меню из открытой деталки — выходим из неё.
   if (name !== 'detail' && state.detailSlug) {
     state.detailSlug = null;
     try { history.pushState({ tab: name }, '', location.pathname + location.search); } catch (e) {}
@@ -104,18 +122,25 @@ function showTab(name) {
   $$('.view').forEach(v => v.classList.remove('view--active'));
   const view = $('#view-' + name);
   if (view) view.classList.add('view--active');
+  state.tab = name;
   $$('.pl-tabbar__btn').forEach(b => {
     const active = b.dataset.tab === name;
     b.classList.toggle('pl-tabbar__btn--active', active);
     b.setAttribute('aria-selected', active ? 'true' : 'false');
   });
+  $$('#header-nav .pl-header-link').forEach(a => {
+    a.classList.toggle('active', a.dataset.nav === name);
+  });
   window.scrollTo(0, 0);
   if (name === 'map') initVenueMap();
-  if (name === 'admin') renderAdmin();
+  if (name === 'timeline') renderTimelineView();
+  if (name === 'login') renderAdmin();
 }
 
 $$('.pl-tabbar__btn').forEach(b =>
   b.addEventListener('click', () => showTab(b.dataset.tab)));
+$$('#header-nav .pl-header-link').forEach(a =>
+  a.addEventListener('click', e => { e.preventDefault(); showTab(a.dataset.nav); }));
 
 /* ---------- слайдеры ---------- */
 
@@ -179,13 +204,6 @@ function renderSlider(rowId, events, opts = {}) {
 
 function allEvents() { return [...state.upcoming, ...state.past]; }
 
-function scrollToTimeline() {
-  const tl = $('#afisha-timeline');
-  if (tl && tl.style.display !== 'none') {
-    tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-}
-
 /* ---------- афиша ---------- */
 
 async function loadAfisha() {
@@ -197,38 +215,46 @@ async function loadAfisha() {
   state.upcoming = (up.ok ? (up.data.results || []) : []).map(normalizeApiConcertLight);
   state.past = (past.ok ? (past.data.results || []) : []).map(normalizeApiConcertLight);
 
-  const hasMoreUp = state.upcoming.length > SLIDER_LIMIT;
-  const hasMorePast = state.past.length > SLIDER_LIMIT;
-  renderSlider('upcoming-row', state.upcoming.slice(0, SLIDER_LIMIT), {
-    mode: 'upcoming', hasMore: hasMoreUp, total: state.upcoming.length,
-    badgeId: 'upcoming-badge', onSeeAll: scrollToTimeline,
-  });
-  renderSlider('past-row', state.past.slice(0, SLIDER_LIMIT), {
-    mode: 'past', hasMore: hasMorePast, total: state.past.length,
-    badgeId: 'past-badge', onSeeAll: scrollToPastTimeline,
-  });
-  renderTimeline(state.upcoming, 'afisha-timeline', 'concert-container');
-  renderTimeline(state.past.slice().reverse(), 'afisha-past-timeline', 'concert-container-past');
+  renderAfishaSliders();
   const hasAny = state.upcoming.length || state.past.length;
   $('#afisha-empty').style.display = hasAny ? 'none' : '';
   $('#afisha-upcoming').style.display = state.upcoming.length ? '' : 'none';
   $('#afisha-past').style.display = state.past.length ? '' : 'none';
 
   renderMapNext();
+  // Если таймлайн уже открыт — перерисовать свежими данными.
+  if (state.tab === 'timeline') renderTimelineView();
 }
 
-/* Таймлайн афиши — разметка строк как на сайте (.schedule-day/.schedule-event),
-   клик открывает полную страницу события. Для прошедших передаём reverse. */
-function renderTimeline(events, wrapId = 'afisha-timeline', boxId = 'concert-container') {
-  const wrap = $('#' + wrapId);
-  const box = $('#' + boxId);
-  if (!wrap || !box) return;
-  if (!events.length) { wrap.style.display = 'none'; box.innerHTML = ''; return; }
-  wrap.style.display = '';
+/* ---------- таймлайн (отдельная страница, как в vkminiapp) ---------- */
+
+function openTimeline(scope) {
+  state.timelineScope = scope === 'past' ? 'past' : 'upcoming';
+  showTab('timeline');
+}
+
+function renderTimelineView() {
+  const isPast = state.timelineScope === 'past';
+  const events = isPast ? state.past.slice().reverse() : state.upcoming;
+  $$('#tl-pills .tl-pill').forEach(b =>
+    b.classList.toggle('is-active', b.dataset.tlScope === state.timelineScope));
+  const empty = $('#timeline-empty');
+  const box = $('#concert-container');
+  if (!events.length) {
+    box.innerHTML = '';
+    if (empty) {
+      empty.style.display = '';
+      const t = $('#timeline-empty-text');
+      if (t) t.textContent = isPast ? 'Прошедших концертов пока нет' : 'Предстоящих концертов пока нет';
+    }
+    return;
+  }
+  if (empty) empty.style.display = 'none';
 
   const todayISO = state.todayISO;
   const tmr = parseISO(todayISO); tmr.setDate(tmr.getDate() + 1);
   const tmrISO = toISO(tmr);
+  const curYear = parseISO(todayISO).getFullYear();
 
   const groups = {};
   events.forEach(c => { (groups[c.date] = groups[c.date] || []).push(c); });
@@ -239,7 +265,7 @@ function renderTimeline(events, wrapId = 'afisha-timeline', boxId = 'concert-con
     const d = parseISO(date);
     const label = isToday ? 'Сегодня'
       : isTomorrow ? 'Завтра'
-      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== parseISO(todayISO).getFullYear() ? ' ' + d.getFullYear() : ''}`;
+      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== curYear ? ' ' + d.getFullYear() : ''}`;
     const rows = groups[date]
       .slice()
       .sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')))
@@ -266,12 +292,8 @@ function renderTimeline(events, wrapId = 'afisha-timeline', boxId = 'concert-con
   });
 }
 
-function scrollToPastTimeline() {
-  const tl = $('#afisha-past-timeline');
-  if (tl && tl.style.display !== 'none') {
-    tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-}
+$$('#tl-pills .tl-pill').forEach(b =>
+  b.addEventListener('click', () => openTimeline(b.dataset.tlScope)));
 
 function renderMapNext() {
   const wrap = $('#map-next');
@@ -352,13 +374,33 @@ async function loadVenue() {
   if (resp.ok && resp.data) {
     state.venue = resp.data;
     const clean = s => String(s || '').replace(/[«»"]/g, '').trim();
-    // В шапке — короткое имя без «Рок-клуб», в title — полное.
-    $('#header-venue-title').textContent = clean(resp.data.name)
-      .replace(/^рок-клуб\s*/i, '') || VENUE_NAME;
     document.title = `${clean(resp.data.name) || VENUE_NAME} — афиша — VK Mini App`;
+    applyVenueTitle();
   }
   renderAbout();
 }
+
+/* Название в шапке: полное (name) или краткое (short_name) — выбор
+   хранится локально, переключатель на странице «Войти» (для стаффа). */
+function venueDisplayName() {
+  const v = state.venue;
+  if (!v) return VENUE_NAME;
+  if (state.nameMode === 'short' && v.short_name) return v.short_name;
+  return v.name || VENUE_NAME;
+}
+function applyVenueTitle() {
+  const el = $('#header-venue-title');
+  if (el) el.textContent = venueDisplayName();
+}
+function setNameMode(mode) {
+  state.nameMode = mode === 'short' ? 'short' : 'full';
+  try { localStorage.setItem(NAME_MODE_KEY, state.nameMode); } catch (e) {}
+  $$('[data-name-mode]').forEach(b =>
+    b.classList.toggle('is-active', b.dataset.nameMode === state.nameMode));
+  applyVenueTitle();
+}
+$$('[data-name-mode]').forEach(b =>
+  b.addEventListener('click', () => setNameMode(b.dataset.nameMode)));
 
 /* ---------- админка ---------- */
 
@@ -445,11 +487,11 @@ async function deleteEvent(id) {
 
 let formEvents = [];
 
+// Форма концерта — отдельная страница (#view-eventform), как просили.
 function openEventForm(id) {
   const c = id ? formEvents.find(e => e.id === id) : null;
-  const overlay = $('#event-form-overlay'), sheet = $('#event-form-sheet');
-  $('#event-form-content').innerHTML = `
-    <h3 class="venue-sheet-title">${c ? 'Редактировать концерт' : 'Новый концерт'}</h3>
+  $('#event-form-page').innerHTML = `
+    <h2 class="section-title"><span>${c ? 'Редактировать концерт' : 'Новый концерт'}</span></h2>
     <form id="event-form" class="venue-form">
       <label>Название<input type="text" name="title" required maxlength="100" value="${esc(c?.title || '')}"></label>
       <div class="venue-form-row">
@@ -470,8 +512,7 @@ function openEventForm(id) {
       <p class="venue-form-error" id="event-form-error" style="display:none"></p>
       <button type="submit" class="pl-btn">${c ? 'Сохранить' : 'Создать'}</button>
     </form>`;
-  overlay.classList.add('sheet-overlay--show');
-  sheet.classList.add('sheet--open');
+  showTab('eventform');
   $('#event-form').addEventListener('submit', ev => submitEventForm(ev, c?.id || null));
 }
 
@@ -502,7 +543,7 @@ async function submitEventForm(ev, id) {
     errEl.style.display = '';
     return;
   }
-  closeFormSheets();
+  showTab('login');
   toast(id ? 'Сохранено' : 'Концерт создан');
   await Promise.all([loadAdminEvents(), loadAfisha(), loadVenue()]);
 }
@@ -516,6 +557,7 @@ function openPlaceForm() {
     <h3 class="venue-sheet-title">Информация о площадке</h3>
     <form id="place-form" class="venue-form">
       <label>Название<input type="text" name="name_display" value="${esc(v.name || '')}" disabled></label>
+      <label>Краткое название (для шапки)<input type="text" name="short_name" maxlength="30" value="${esc(v.short_name || '')}"></label>
       <label>Адрес<input type="text" name="address" value="${esc(v.address || '')}"></label>
       <label>Телефон<input type="text" name="phone" value="${esc(v.phone || '')}"></label>
       <label>Ссылка (VK/сайт)<input type="text" name="link" value="${esc(v.link || '')}"></label>
@@ -538,6 +580,7 @@ async function submitPlaceForm(ev) {
     phone: f.get('phone'),
     link: f.get('link'),
     avatar: f.get('avatar'),
+    short_name: f.get('short_name'),
     coordinates: f.get('coordinates'),
     description: f.get('description'),
   };
@@ -549,7 +592,7 @@ async function submitPlaceForm(ev) {
     errEl.style.display = '';
     return;
   }
-  if (resp.data) state.venue = resp.data;
+  if (resp.data) { state.venue = resp.data; applyVenueTitle(); }
   closeFormSheets();
   mapInited = false;
   toast('Сохранено');
@@ -557,12 +600,12 @@ async function submitPlaceForm(ev) {
 }
 
 function closeFormSheets() {
-  ['#event-form-overlay', '#place-form-overlay'].forEach(s => $(s)?.classList.remove('sheet-overlay--show'));
-  ['#event-form-sheet', '#place-form-sheet'].forEach(s => $(s)?.classList.remove('sheet--open'));
+  $('#place-form-overlay')?.classList.remove('sheet-overlay--show');
+  $('#place-form-sheet')?.classList.remove('sheet--open');
 }
 $$('[data-close-form]').forEach(b => b.addEventListener('click', closeFormSheets));
-$('#event-form-overlay')?.addEventListener('click', closeFormSheets);
 $('#place-form-overlay')?.addEventListener('click', closeFormSheets);
+$('#btn-eventform-back')?.addEventListener('click', () => showTab('login'));
 
 $('#btn-add-event')?.addEventListener('click', async () => {
   const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
@@ -874,8 +917,6 @@ function cardOfferChipsHTML(c){
 }
 function cardHTML(c, opts={}){
   const isTop10 = !!opts.rank;
-  const isUpcoming = opts.mode==='upcoming';
-  const isDateSlider = opts.mode==='date';
   const rank=opts.rank? `<div class="card-rank">${opts.rank}</div>`:'';
   const ratingVal = c.display_rating||c.cached_rating||'';
   const ratingNum = parseFloat(c.cached_rating||0);
@@ -897,13 +938,12 @@ function cardHTML(c, opts={}){
   const slug = c.slug || extractSlug(c.url||'');
   const href = slug ? `#/event/${esc(slug)}/` : '#';
   const dObj = parseISO(c.date);
+  // Клуб один — название площадки на карточке не нужно; дата полным
+  // форматом: «Вторник, 23 декабря» (+ время, если есть).
   let dateText='';
-  if(isDateSlider){
-    dateText = c.time ? c.time.slice(0,5) : fmtShortDate(dObj);
-  } else if(isUpcoming){
-    dateText = fmtUpcomingDate(dObj, c.time);
-  } else {
-    dateText = fmtShortDate(dObj);
+  if(dObj && !isNaN(dObj)){
+    dateText = `${WD[dObj.getDay()]}, ${dObj.getDate()} ${MONTHS[dObj.getMonth()]}`;
+    if(c.time) dateText += ' ' + String(c.time).slice(0,5);
   }
   const heart = state.hasAccount
     ? `<span class="card-like${state.likedIds[c.id]?' liked':''}" data-id="${c.id}" role="button" aria-label="Лайк"><i class="fa-solid fa-fire"></i>${Number(c.likes_total||0)?`<span class="card-like-count">${c.likes_total}</span>`:''}</span>`
@@ -915,7 +955,7 @@ function cardHTML(c, opts={}){
     <div class="card-img-wrapper">${img}${rank}${ratingBadge}${badges}${heart}${offerChips}${buyChip}</div>
     <div class="card-info">
       <h3 class="card-title">${esc(c.title)}</h3>
-      <div class="card-meta">${esc(dateText)} › ${venue}${sessionMetaText(c)}${priceTag? ' · '+priceTag:''}</div>
+      <div class="card-meta">${esc(dateText)}${sessionMetaText(c)}${priceTag? ' · '+priceTag:''}</div>
       <div class="card-footer"><div class="card-tags">${tagHtml}</div></div>
     </div>
   </a>`;
@@ -1365,11 +1405,150 @@ function wireDetailNav(){
   });
 }
 
+/* ================================================================
+   Лайки — порт из vkminiapp_new: vk_user_id из launch-params,
+   /api/vk/recommendations/ → hasAccount + liked_ids, /api/vk/like/.
+   ================================================================ */
+
+async function initVkAccount(){
+  try{
+    let vkId=null, vkParams=null;
+    const urlParams=new URLSearchParams(location.search);
+    vkId=urlParams.get('vk_user_id')||urlParams.get('vk_user-id')||urlParams.get('uid');
+    if(bridge){
+      try{
+        const lp=await bridge.send('VKWebAppGetLaunchParams');
+        if(lp && typeof lp==='object'){
+          vkParams=lp;
+          if(lp.vk_user_id) vkId=String(lp.vk_user_id);
+        }
+      }catch(e){}
+      if(!vkId){
+        try{
+          const u=await bridge.send('VKWebAppGetUserInfo');
+          if(u && u.id) vkId=String(u.id);
+        }catch(e){}
+      }
+    }
+    if(!vkId) return;
+    state.vkUserId=vkId;
+    state.vkParams=vkParams;
+    // vk_* + sign из launch-params обязательны: backend проверяет подпись.
+    let recQs='city=perm&vk_user_id='+encodeURIComponent(vkId);
+    if(vkParams && typeof vkParams==='object'){
+      for(const[k,v]of Object.entries(vkParams)){
+        if(v===undefined||v===null) continue;
+        recQs+='&'+encodeURIComponent(k)+'='+encodeURIComponent(v);
+      }
+    }
+    const rec=await fetchJSON(`${API_BASE}/api/vk/recommendations/?${recQs}`);
+    state.hasAccount=!!(rec && rec.has_user);
+    if(rec && Array.isArray(rec.liked_ids)){
+      state.likedIds={};
+      for(const lid of rec.liked_ids) state.likedIds[lid]=true;
+    }
+    try{ document.body.classList.toggle('vk-no-account', !state.hasAccount); }catch(e){}
+    // Сердечки на карточках дорисовываем только для привязанного аккаунта.
+    if(state.hasAccount) renderAfishaSliders();
+  }catch(e){ console.warn('vk account init failed', e); }
+}
+
+function renderAfishaSliders(){
+  const hasMoreUp = state.upcoming.length > SLIDER_LIMIT;
+  const hasMorePast = state.past.length > SLIDER_LIMIT;
+  renderSlider('upcoming-row', state.upcoming.slice(0, SLIDER_LIMIT), {
+    mode: 'upcoming', hasMore: hasMoreUp, total: state.upcoming.length,
+    badgeId: 'upcoming-badge', onSeeAll: () => openTimeline('upcoming'),
+  });
+  renderSlider('past-row', state.past.slice(0, SLIDER_LIMIT), {
+    mode: 'past', hasMore: hasMorePast, total: state.past.length,
+    badgeId: 'past-badge', onSeeAll: () => openTimeline('past'),
+  });
+}
+
+async function toggleLike(concertId, btn){
+  concertId = Number(concertId);
+  if(!concertId || !state.vkUserId) return;
+  if(btn){ btn.style.pointerEvents='none'; }
+  try{
+    const r = await fetch(API_BASE+'/api/vk/like/', {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
+      body: JSON.stringify({vk_user_id: state.vkUserId, concert_id: concertId, vk_params: state.vkParams||undefined})
+    });
+    const j = await r.json().catch(()=>null);
+    if(!j || !j.success){
+      toast((j && j.error==='Аккаунт не привязан') ? 'Войдите на сайте, чтобы ставить лайки' : 'Не удалось поставить лайк');
+      return;
+    }
+    if(j.liked) state.likedIds[concertId]=true; else delete state.likedIds[concertId];
+    // обновляем все сердечки этого концерта на странице
+    document.querySelectorAll(`.card-like[data-id="${concertId}"], .detail__like[data-id="${concertId}"]`).forEach(function(b){
+      b.classList.toggle('liked', !!j.liked);
+      b.style.pointerEvents='';
+      let cntEl = b.querySelector('.card-like-count');
+      if(j.count>0){
+        if(!cntEl){ cntEl=document.createElement('span'); cntEl.className='card-like-count'; b.appendChild(cntEl); }
+        cntEl.textContent=j.count;
+      } else if(cntEl){ cntEl.remove(); }
+      cardLikeBurstFx(b, !!j.liked);
+    });
+    for(const k of Object.keys(state.detailCache||{})){
+      const dc=state.detailCache[k];
+      if(dc && Number(dc.id)===concertId){ dc.display_rating=j.rating; dc.cached_rating=j.rating; }
+    }
+    // бейдж рейтинга в карточках
+    document.querySelectorAll(`.concert-card[data-id="${concertId}"]`).forEach(function(card){
+      const badge = card.querySelector('.card-rating-badge, .card-rating');
+      if(badge){
+        badge.innerHTML = `<i class="fa-solid fa-star"></i> ${esc(j.rating)}`;
+        if(badge.classList.contains('card-rating-badge')) badge.classList.toggle('featured', parseFloat(j.rating)>=5);
+      }
+    });
+  }catch(e){
+    toast('Нет соединения, попробуйте позже');
+  }finally{
+    if(btn){ btn.style.pointerEvents=''; }
+  }
+}
+
+// Анимация лайка — зеркало site card-like.like-burst + частицы-искры.
+function cardLikeBurstFx(btn, liked){
+  if(!btn) return;
+  btn.classList.remove('like-burst','like-fade');
+  void btn.offsetWidth;
+  btn.classList.add(liked?'like-burst':'like-fade');
+  setTimeout(()=>btn.classList.remove('like-burst','like-fade'),450);
+  if(!liked) return;
+  for(let i=0;i<6;i++){
+    const p=document.createElement('span');
+    p.className='like-particle';
+    const ang=(Math.PI*2*i)/6 + Math.random()*.6;
+    const dist=14+Math.random()*10;
+    p.style.setProperty('--px', Math.cos(ang)*dist+'px');
+    p.style.setProperty('--py', Math.sin(ang)*dist+'px');
+    p.style.background = i%2 ? '#ff5a1f' : '#ffc107';
+    btn.appendChild(p);
+    setTimeout(()=>p.remove(),650);
+  }
+}
+
+// Клики по сердечкам (карточки + деталка) — перехват до перехода по ссылке.
+document.addEventListener('click', function(e){
+  const b = e.target && e.target.closest ? e.target.closest('.card-like, .detail__like') : null;
+  if(!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  toggleLike(b.dataset.id, b);
+}, true);
+
 /* ---------- init ---------- */
 
 (async function init() {
+  applyTheme(state.theme);
+  setNameMode(state.nameMode);
   wireDetailNav();
-  await Promise.all([loadVenue(), loadAfisha()]);
+  await Promise.all([loadVenue(), loadAfisha(), initVkAccount()]);
   // Диплинк #/event/<slug>/ — открыть деталку (как в vkminiapp_new).
   const m = location.hash.match(/^#\/event\/([^\/]+)\/?$/);
   if (m && m[1]) { openDetail(m[1], false); }
