@@ -108,8 +108,19 @@ function applyTheme(t) {
   $$('[data-theme-set]').forEach(b =>
     b.classList.toggle('is-active', b.dataset.themeSet === state.theme));
 }
+// Тему меняет только менеджер/стафф — значение сохраняется на Place
+// и действует для всех пользователей приложения.
+async function setTheme(t) {
+  applyTheme(t);
+  if (!state.isManager) return;
+  const resp = await api(`/venue/${PLACE_SLUG}/manage/place/`, {
+    method: 'PATCH', body: { miniapp_theme: t },
+  });
+  if (resp.ok && resp.data) state.venue = resp.data;
+  else toast('Не удалось сохранить тему');
+}
 $$('[data-theme-set]').forEach(b =>
-  b.addEventListener('click', () => applyTheme(b.dataset.themeSet)));
+  b.addEventListener('click', () => setTheme(b.dataset.themeSet)));
 
 /* ---------- табы ---------- */
 
@@ -236,7 +247,7 @@ function openTimeline(scope) {
 
 function renderTimelineView() {
   const isPast = state.timelineScope === 'past';
-  const events = isPast ? state.past.slice().reverse() : state.upcoming;
+  const events = isPast ? state.past : state.upcoming;
   $$('#tl-pills .tl-pill').forEach(b =>
     b.classList.toggle('is-active', b.dataset.tlScope === state.timelineScope));
   const empty = $('#timeline-empty');
@@ -259,7 +270,9 @@ function renderTimelineView() {
 
   const groups = {};
   events.forEach(c => { (groups[c.date] = groups[c.date] || []).push(c); });
+  // Прошедшие — от нового к старому (даты по убыванию).
   const dates = Object.keys(groups).sort();
+  if (isPast) dates.reverse();
 
   box.innerHTML = dates.map(date => {
     const isToday = date === todayISO, isTomorrow = date === tmrISO;
@@ -269,7 +282,10 @@ function renderTimelineView() {
       : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== curYear ? ' ' + d.getFullYear() : ''}`;
     const rows = groups[date]
       .slice()
-      .sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')))
+      .sort((a, b) => {
+        const d = String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
+        return isPast ? -d : d;
+      })
       .map(c => {
         const meta = [c.place?.name, c.tags?.[0]?.name, c.price ? `${c.price} руб.` : ''].filter(Boolean).join(' › ');
         return `<div class="schedule-event" data-slug="${esc(c.slug || '')}">
@@ -351,14 +367,10 @@ function renderAbout() {
         <div class="venue-about__addr">${esc(v.address || 'Пермь')}</div>
       </div>
     </div>
-    <div class="venue-about__stats">
-      <div class="venue-about__stat"><b>${v.counts?.upcoming ?? 0}</b><span>предстоит</span></div>
-      <div class="venue-about__stat"><b>${v.counts?.past ?? 0}</b><span>прошло</span></div>
-    </div>
     <div class="venue-about__actions">
-      ${v.phone ? `<a class="pl-btn pl-btn--light" href="tel:${esc(v.phone.replace(/[^\d+]/g, ''))}"><i class="fas fa-phone"></i> ${esc(v.phone)}</a>` : ''}
-      ${v.lat != null ? `<a class="pl-btn pl-btn--light" href="https://yandex.ru/maps/?rtext=~${v.lat},${v.lng}&rtt=auto" target="_blank" rel="noopener"><i class="fas fa-diamond-turn-right"></i> Маршрут</a>` : ''}
-      ${vk ? `<a class="pl-btn pl-btn--light" href="${esc(vk)}" target="_blank" rel="noopener"><i class="fab fa-vk"></i> ВКонтакте</a>` : ''}
+      ${v.phone ? `<a class="venue-about__btn venue-about__btn--phone" href="tel:${esc(v.phone.replace(/[^\d+]/g, ''))}"><i class="fas fa-phone"></i> ${esc(v.phone)}</a>` : ''}
+      ${v.lat != null ? `<a class="venue-about__btn venue-about__btn--route" href="https://yandex.ru/maps/?rtext=~${v.lat},${v.lng}&rtt=auto" target="_blank" rel="noopener"><i class="fas fa-diamond-turn-right"></i> Маршрут</a>` : ''}
+      ${vk ? `<a class="venue-about__btn venue-about__btn--vk" href="${esc(vk)}" target="_blank" rel="noopener"><i class="fab fa-vk"></i> ВКонтакте</a>` : ''}
     </div>
     ${v.description ? `<div class="venue-about__desc">${esc(v.description)}</div>` : ''}`;
 }
@@ -374,6 +386,9 @@ async function loadVenue() {
   const resp = await api(`/venue/${PLACE_SLUG}/`);
   if (resp.ok && resp.data) {
     state.venue = resp.data;
+    // Тема — серверная (Place.miniapp_theme), единая для всех пользователей;
+    // localStorage — только кэш для мгновенной первой отрисовки.
+    if (resp.data.miniapp_theme) applyTheme(resp.data.miniapp_theme);
     const clean = s => String(s || '').replace(/[«»"]/g, '').trim();
     document.title = `${clean(resp.data.name) || VENUE_NAME} — афиша — VK Mini App`;
     applyVenueTitle();

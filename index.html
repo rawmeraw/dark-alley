@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219b">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219c">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219b">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219c">
 </head>
 <body>
   <header class="pl-header">
@@ -100,14 +100,6 @@
 
     <!-- ВОЙТИ / УПРАВЛЕНИЕ -->
     <section id="view-login" class="view">
-      <div class="venue-theme-card">
-        <h2 class="section-title"><span>Тема оформления</span></h2>
-        <div class="venue-theme-pills" role="group" aria-label="Тема приложения">
-          <button type="button" class="tl-pill" data-theme-set="light"><i class="fa-solid fa-sun"></i> Светлая</button>
-          <button type="button" class="tl-pill" data-theme-set="dark"><i class="fa-solid fa-moon"></i> Тёмная</button>
-        </div>
-      </div>
-
       <div id="admin-login" class="venue-admin-login" style="display:none">
         <h2 class="section-title"><span>Вход для организатора</span></h2>
         <p class="venue-hint">Управление концертами «Тёмной Аллеи». Войдите аккаунтом, привязанным к площадке.</p>
@@ -119,6 +111,14 @@
         </form>
       </div>
       <div id="admin-panel" style="display:none">
+        <div class="venue-theme-card">
+          <h2 class="section-title"><span>Тема оформления</span></h2>
+          <p class="venue-hint">Единая для всех пользователей приложения.</p>
+          <div class="venue-theme-pills" role="group" aria-label="Тема приложения">
+            <button type="button" class="tl-pill" data-theme-set="light"><i class="fa-solid fa-sun"></i> Светлая</button>
+            <button type="button" class="tl-pill" data-theme-set="dark"><i class="fa-solid fa-moon"></i> Тёмная</button>
+          </div>
+        </div>
         <div class="venue-admin-head">
           <h2 class="section-title"><span>Концерты площадки</span></h2>
           <div class="venue-admin-actions">
@@ -186,6 +186,6 @@
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219b"></script>
+  <script type="module" src="./assets/js/app.js?v=20261219c"></script>
 </body>
 </html>

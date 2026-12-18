@@ -35,7 +35,22 @@
 }
 .venue-about__name{font-family:'Cakra','Roboto Slab',Arial,sans-serif;font-size:22px;font-weight:700;color:var(--pl-ink);margin:0 0 4px}
 .venue-about__addr{color:var(--pl-muted);font-size:14px}
-.venue-about__actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.venue-about__actions{display:flex;gap:8px;margin:14px 0 18px}
+/* Цветные pills в один ряд — в палитре таймлайна/сайта, без красных ссылок. */
+.venue-about__btn{
+  flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:11px 6px;border-radius:12px;font-weight:700;font-size:13px;line-height:1.2;
+  text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:filter .15s ease,transform .15s ease;
+}
+.venue-about__btn:hover{filter:brightness(1.12);color:#fff}
+.venue-about__btn:active{transform:scale(.97)}
+.venue-about__btn--phone{background:#1e8e4e;color:#fff}
+.venue-about__btn--route{background:#1a73e8;color:#fff}
+.venue-about__btn--vk{background:#0077FF;color:#fff}
+@media(max-width:380px){
+  .venue-about__btn{font-size:11.5px;padding:10px 4px;gap:4px}
+}
 .venue-about__desc{
   white-space:pre-line;font-size:15px;line-height:1.6;color:var(--pl-ink);
   background:#fff;border-radius:16px;padding:16px;
@@ -134,6 +149,13 @@
 .venue-theme-card .tl-pill,.venue-name-mode .tl-pill{background:#f5f5f5}
 .venue-theme-card .tl-pill.is-active,.venue-name-mode .tl-pill.is-active{box-shadow:inset 0 0 0 1.5px var(--pl-red);color:var(--pl-red)}
 
+/* Бейдж рейтинга всегда на светлом фоне (белый/жёлтый) — цвет текста
+   фиксированный, иначе в тёмной теме наследуется --dark и сливается. */
+.card-rating-badge{color:#222}
+.card-rating-badge i{color:#ffc107}
+.card-rating-badge.featured i{color:#222}
+.detail__rating-badge{color:#222}
+
 /* --- тёмная тема: фон и текст на нём; цвета карточек (--card-bg-color,
    фото, градиенты card-info) не трогаем --- */
 [data-theme="dark"]{
@@ -160,6 +182,7 @@
 [data-theme="dark"] .schedule-day-title{background:var(--bg)}
 [data-theme="dark"] .tl-pills{background:var(--bg)}
 [data-theme="dark"] .schedule-event{background:#23242b;border-color:rgba(255,255,255,.08)}
+[data-theme="dark"] .schedule-details{color:#9a9aa5}
 [data-theme="dark"] .tl-pill{background:#23242b;color:#c9c9d4}
 [data-theme="dark"] .tl-pill--all{background:#1d2a3a;color:#7db4e8}
 [data-theme="dark"] .tl-pill--today{background:#17301f;color:#7fd6a0}
@@ -190,6 +213,24 @@
 [data-theme="dark"] .sheet__close{background:rgba(255,255,255,.1);color:#ececf1}
 [data-theme="dark"] .venue-empty i{color:#4a4b55}
 [data-theme="dark"] input[type="date"], [data-theme="dark"] input[type="time"]{color-scheme:dark}
+/* Деталка события: блоки офферов/промо/исполнителей тоже в тёмной гамме.
+   Цвета самих кнопок покупки (vk-po-buy, detail-ticket) не трогаем —
+   фирменные, как в светлой теме. */
+[data-theme="dark"] .vk-po-box{background:#1e1f26;border-color:#2c2d36}
+[data-theme="dark"] .vk-po-box h3{color:#ececf1}
+[data-theme="dark"] .vk-po-note{color:#9a9aa5}
+[data-theme="dark"] .vk-po-refresh{background:#23242b;border-color:#3a3b45;color:#c9c9d4}
+[data-theme="dark"] .vk-po-row+.vk-po-row{border-top-color:rgba(255,255,255,.1)}
+[data-theme="dark"] .vk-po-name,[data-theme="dark"] .vk-po-price{color:#ececf1}
+[data-theme="dark"] .vk-po-price small{color:#9a9aa5}
+[data-theme="dark"] .vk-po-promo--sep{border-top-color:#3a3b45}
+[data-theme="dark"] .vk-po-promo-discount{color:#ececf1}
+[data-theme="dark"] .vk-po-promo-cond{color:#9a9aa5}
+[data-theme="dark"] .detail__performer{background:#23242b}
+[data-theme="dark"] .detail__performer-av{background:#2c2d36}
+[data-theme="dark"] .detail__performer-name{color:#ececf1}
+[data-theme="dark"] .detail__performer-style{color:#9a9aa5}
+[data-theme="dark"] .detail__skeleton{color:#9a9aa5}
 
 /* Заголовки секций вне слайдеров (таймлайн, «Войти», форма) —
    тот же вид, что .horizontal-slider .section-title в style.css. */
