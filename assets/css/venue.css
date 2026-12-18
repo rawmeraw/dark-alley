@@ -183,7 +183,11 @@
 /* «Добавить концерт»/«Площадка» — отдельная секция на всю ширину
    под переключателями темы и названия. */
 .venue-admin-actions--solo{margin:6px 0 16px}
-.venue-admin-logout{margin-top:18px;width:100%;justify-content:center;color:var(--pl-muted)}
+.venue-admin-logout{
+  margin-top:18px;width:100%;justify-content:center;
+  background:#f0f0f2 !important;color:#333 !important;border:1px solid rgba(0,0,0,.08) !important;
+}
+.venue-admin-logout:hover{background:#e6e6ea !important}
 /* Кликабельная строка концерта в админке → публичная деталка. */
 .venue-admin-event--link{cursor:pointer}
 .venue-admin-event--draft{cursor:pointer}

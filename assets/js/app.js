@@ -573,7 +573,7 @@ function updateHeaderAuth() {
   if (authed) {
     if (span) span.textContent = state.username;
     if (icon) icon.className = 'fa-solid fa-user';
-    if (link) link.title = 'Кабинет организатора';
+    if (link) link.title = 'Кабинет владельца паблика';
   } else {
     if (span) span.textContent = 'Профиль';
     if (icon) icon.className = 'fa-solid fa-right-to-bracket';
