@@ -170,21 +170,30 @@ const PillsLoader = (() => {
   };
 })();
 
+const API_TIMEOUT = 15000;
 async function api(path, opts = {}) {
   PillsLoader.show();
   const headers = { 'Accept': 'application/json' };
   if (opts.body) headers['Content-Type'] = 'application/json';
   if (state.token) headers['Authorization'] = 'Token ' + state.token;
+  // Таймаут: API периодически подтормаживает, а лоадер не должен
+  // висеть вечно — по истечении считаем запрос неудачным.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT);
   try {
     const resp = await fetch(API + path, {
       method: opts.method || 'GET',
       headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: ctrl.signal,
     });
     let data = null;
     try { data = await resp.json(); } catch (e) { /* пустой ответ */ }
     return { ok: resp.ok, status: resp.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: null, error: String(e) };
   } finally {
+    clearTimeout(timer);
     PillsLoader.hide();
   }
 }
@@ -868,11 +877,24 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
   const f = new FormData(ev.target);
   const errEl = $('#admin-login-error');
   PillsLoader.show();
-  const resp = await fetch(API + '/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({ username: f.get('username'), password: f.get('password') }),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT);
+  let resp;
+  try {
+    resp = await fetch(API + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ username: f.get('username'), password: f.get('password') }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    PillsLoader.hide();
+    errEl.textContent = 'Сервер не отвечает, попробуйте позже';
+    errEl.style.display = '';
+    return;
+  }
+  clearTimeout(timer);
   PillsLoader.hide();
   const data = await resp.json().catch(() => null);
   if (!resp.ok || !data?.token) {
@@ -896,10 +918,12 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
 
 function fetchJSON(url){
   PillsLoader.show();
-  return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}})
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT);
+  return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}, signal: ctrl.signal})
     .then(r => r.ok ? r.json() : null)
     .catch(() => null)
-    .finally(() => PillsLoader.hide());
+    .finally(() => { clearTimeout(timer); PillsLoader.hide(); });
 }
 
 function hashColor(str){
