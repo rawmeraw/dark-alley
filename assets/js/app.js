@@ -1834,9 +1834,13 @@ document.addEventListener('click', function(e){
   // VK-инициализацию не ждём: вне клиента VK bridge.send может висеть,
   // и тогда checkManager ниже никогда не выполнится.
   initVkAccount();
-  // Диплинк #/event/<slug>/ — открыть деталку (как в vkminiapp_new).
+  // Диплинки: #/event/<slug>/ — деталка, #/timeline|#/about|#/login — вкладки.
   const m = location.hash.match(/^#\/event\/([^\/]+)\/?$/);
   if (m && m[1]) { openDetail(m[1], false); }
+  else {
+    const t = location.hash.match(/^#\/(timeline|about|login)\/?$/);
+    if (t) showTab(t[1]);
+  }
   // Если токен есть — проверим права заранее, чтобы вкладка открывалась сразу.
   if (state.token) checkManager();
 })();
