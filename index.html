@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219d">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219e">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219d">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219e">
 </head>
 <body>
   <header class="pl-header">
@@ -67,6 +67,16 @@
       <div id="afisha-empty" class="venue-empty" style="display:none">
         <p>Афиша пока пустая — загляните позже.</p>
       </div>
+      <!-- Карта клуба — на главной под слайдерами, на всю ширину -->
+      <div id="afisha-map">
+        <h2 class="section-title"><span>Клуб на карте</span></h2>
+        <div id="venue-map" class="venue-map"></div>
+        <div id="venue-map-card" class="venue-map-card" style="display:none"></div>
+        <div id="map-next" class="venue-map-next" style="display:none">
+          <h2 class="section-title"><span>Ближайшие события</span></h2>
+          <div id="map-next-list"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ТАЙМЛАЙН (отдельная страница, как в vkminiapp) -->
@@ -80,16 +90,6 @@
         <div id="timeline-empty" class="timeline-empty" style="display:none">
           <p><i class="fas fa-calendar-xmark"></i> <span id="timeline-empty-text">На эту дату концертов нет</span></p>
         </div>
-      </div>
-    </section>
-
-    <!-- КАРТА -->
-    <section id="view-map" class="view">
-      <div id="venue-map" class="venue-map"></div>
-      <div id="venue-map-card" class="venue-map-card" style="display:none"></div>
-      <div id="map-next" class="venue-map-next" style="display:none">
-        <h2 class="section-title"><span>Ближайшие события</span></h2>
-        <div id="map-next-list"></div>
       </div>
     </section>
 
@@ -122,15 +122,15 @@
         <div class="venue-admin-head">
           <h2 class="section-title"><span>Концерты площадки</span></h2>
           <div class="venue-admin-actions">
-            <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus"></i> Добавить</button>
+            <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus venue-add-plus"></i> Добавить концерт</button>
             <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
             <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost"><i class="fas fa-right-from-bracket"></i></button>
           </div>
         </div>
         <div class="venue-name-mode">
           <span class="venue-name-mode__label">Название в шапке:</span>
-          <button type="button" class="tl-pill" data-name-mode="full"><i class="fa-solid fa-heading"></i> Полное</button>
-          <button type="button" class="tl-pill" data-name-mode="short"><i class="fa-solid fa-heading"></i> Краткое</button>
+          <button type="button" class="tl-pill" data-name-mode="full">Полное</button>
+          <button type="button" class="tl-pill" data-name-mode="short">Краткое</button>
         </div>
         <div id="admin-events"></div>
       </div>
@@ -181,11 +181,14 @@
     <p>Автор: Живое! — Афиша Пермь <a href="https://permlive.ru/">permlive.ru</a></p>
   </footer>
 
+  <!-- Индикатор загрузки — «завод» мини-плашек, как на сайте -->
+  <div class="pills-loader" id="pills-loader" aria-hidden="true"></div>
+
   <!-- Toast -->
   <div id="toast" class="pl-toast"></div>
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219d"></script>
+  <script type="module" src="./assets/js/app.js?v=20261219e"></script>
 </body>
 </html>

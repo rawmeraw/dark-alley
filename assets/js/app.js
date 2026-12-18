@@ -88,18 +88,160 @@ function toast(msg) {
   setTimeout(() => el.classList.remove('pl-toast--show'), 2200);
 }
 
+/* ---------- индикатор загрузки «завод пилюль» ----------
+   Порт homepage/demo-pills-loader.html: фиксированная полоска под хедером,
+   разноцветные мини-плашки хаотично появляются/переезжают/гаснут.
+   Показывается с задержкой ~350мс, чтобы не мигать на быстрых ответах. */
+const PillsLoader = (() => {
+  const el = $('#pills-loader');
+  let pending = 0, active = false, showTimer = null;
+  let pillCount = 0, occupied = [], animTimer = null;
+  const colors = [
+    'rgba(255, 182, 193, 0.95)','rgba(255, 160, 122, 0.95)','rgba(255, 218, 185, 0.95)',
+    'rgba(255, 200, 124, 0.95)','rgba(173, 216, 230, 0.95)','rgba(230, 230, 250, 0.95)','rgba(221, 160, 221, 0.95)',
+  ];
+  const rand = (min, max) => Math.random() * (max - min) + min;
+
+  function addPill() {
+    if (!active || !el) return;
+    const isMobile = window.innerWidth <= 768;
+    const w = isMobile ? 5 : 6, h = isMobile ? 9 : 10;
+    const vw = window.innerWidth || 390;
+    const wPct = (w / vw) * 100, gapPct = (8 / vw) * 100;
+    let leftPct = null;
+    for (let a = 0; a < 50; a++) {
+      const cand = rand(0.5, Math.max(0.5, 99.5 - wPct)), cL = cand, cR = cand + wPct;
+      let hit = false;
+      for (const o of occupied) if (!(cR + gapPct < o.l || cL > o.r + gapPct)) { hit = true; break; }
+      if (!hit) { leftPct = cand; break; }
+    }
+    if (leftPct === null) { animTimer = setTimeout(addPill, rand(80, 150)); return; }
+    const bg = colors[Math.floor(Math.random() * colors.length)];
+    const pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.style.width = w + 'px'; pill.style.height = h + 'px'; pill.style.borderRadius = '2px';
+    pill.style.background = bg; pill.style.left = leftPct.toFixed(1) + '%'; pill.style.top = '0';
+    pill.style.boxShadow = '0 0 5px ' + bg + ', 0 0 10px ' + bg.replace('0.95', '0.50');
+    const ar = Math.random(); let anim;
+    if (ar < 0.45) anim = 'pill-fade ' + rand(0.30, 0.45).toFixed(2) + 's ease-out forwards';
+    else if (ar < 0.75) anim = 'pill-pop ' + rand(0.35, 0.50).toFixed(2) + 's cubic-bezier(0.34,1.5,0.64,1) forwards';
+    else anim = 'pill-flip ' + rand(0.32, 0.46).toFixed(2) + 's ease-out forwards';
+    pill.style.animation = anim;
+    const entry = { l: leftPct, r: leftPct + wPct };
+    occupied.push(entry);
+    el.appendChild(pill); pillCount++;
+    const lt = rand(0.9, 2.9);
+    const r = Math.random(); let mode;
+    if (r < 0.22) mode = 'collapse'; else if (r < 0.44) mode = 'fall'; else if (r < 0.60) mode = 'fade'; else mode = 'move';
+    function doFinal(m) {
+      if (!pill.parentNode) return;
+      if (m === 'collapse') {
+        pill.style.transition = 'opacity 0.35s ease-in, transform 0.35s cubic-bezier(0.6,0,0.85,0.2), box-shadow 0.35s ease-in';
+        pill.style.opacity = '0'; pill.style.transform = 'scaleX(0.18) scaleY(0.85)'; pill.style.boxShadow = 'none';
+      } else if (m === 'fall') {
+        pill.style.transition = 'opacity 0.40s ease-in, transform 0.40s cubic-bezier(0.55,0.05,0.85,0.2), box-shadow 0.40s ease-in';
+        pill.style.opacity = '0'; pill.style.transform = 'translateY(14px) scale(0.9)'; pill.style.boxShadow = 'none';
+      } else {
+        pill.style.transition = 'opacity 0.38s ease-out, box-shadow 0.38s ease-out';
+        pill.style.opacity = '0'; pill.style.boxShadow = 'none';
+      }
+      setTimeout(() => {
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+        const idx = occupied.indexOf(entry); if (idx !== -1) occupied.splice(idx, 1);
+        pillCount = Math.max(0, pillCount - 1);
+      }, 420);
+    }
+    if (mode === 'move') {
+      const moveAt = lt * rand(0.35, 0.60);
+      setTimeout(() => {
+        if (!pill.parentNode) return;
+        let newLeft = null;
+        for (let att = 0; att < 40; att++) {
+          const cand = rand(0.5, Math.max(0.5, 99.5 - wPct)), cL = cand, cR = cand + wPct;
+          let hit = false;
+          for (const o of occupied) { if (o === entry) continue; if (!(cR + gapPct < o.l || cL > o.r + gapPct)) { hit = true; break; } }
+          if (!hit) { newLeft = cand; break; }
+        }
+        if (newLeft === null) { doFinal(Math.random() < 0.5 ? 'collapse' : 'fall'); return; }
+        entry.l = newLeft; entry.r = newLeft + wPct;
+        pill.style.transition = 'left 0.55s cubic-bezier(0.34,1.2,0.64,1), opacity 0.35s ease, transform 0.35s ease';
+        pill.style.left = newLeft.toFixed(1) + '%';
+        const remain = lt - moveAt, after = Math.max(0.35, remain - 0.55);
+        setTimeout(() => { const rr = Math.random(); doFinal(rr < 0.4 ? 'collapse' : rr < 0.75 ? 'fall' : 'fade'); }, after * 1000);
+      }, moveAt * 1000);
+    } else {
+      setTimeout(() => doFinal(mode), lt * 1000);
+    }
+    const maxPills = Math.floor((window.innerWidth + 8) / (w + 8));
+    if (pillCount >= maxPills) { animTimer = setTimeout(() => { if (active) addPill(); }, 200); return; }
+    animTimer = setTimeout(addPill, rand(20, 70));
+  }
+
+  function activate() {
+    if (!el || active) return;
+    active = true; pillCount = 0; occupied = [];
+    el.innerHTML = '';
+    el.style.display = 'block'; el.style.opacity = ''; el.style.transition = '';
+    addPill();
+  }
+  function deactivate() {
+    if (!el) { active = false; return; }
+    active = false;
+    if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+    const pills = el.querySelectorAll('.pill');
+    if (!pills.length) { el.style.display = 'none'; return; }
+    el.style.transition = 'opacity 0.75s cubic-bezier(0.4,0,0.7,0)';
+    el.style.opacity = '0';
+    pills.forEach((p, idx) => {
+      const stagger = Math.floor(rand(0, 140) + (idx % 4) * 35);
+      p.style.animation = 'none';
+      p.style.transition = 'filter 0.12s ease ' + stagger + 'ms, box-shadow 0.14s ease ' + stagger + 'ms';
+      p.style.filter = 'brightness(1.22) saturate(1.18)';
+      setTimeout(() => {
+        if (!p.parentNode) return;
+        const dimDur = rand(0.55, 0.78).toFixed(2);
+        p.style.transition = 'opacity ' + dimDur + 's cubic-bezier(0.5,0,0.8,0) ' + stagger + 'ms, transform ' + dimDur + 's cubic-bezier(0.5,0,0.8,0) ' + stagger + 'ms, box-shadow ' + (dimDur * 0.7).toFixed(2) + 's ease-out ' + stagger + 'ms, filter ' + dimDur + 's ease-out ' + stagger + 'ms';
+        p.style.opacity = '0'; p.style.transform = 'scale(0.92) translateY(1px)';
+        p.style.filter = 'brightness(0.55) sepia(0.35) saturate(1.05)'; p.style.boxShadow = '0 0 2px rgba(255,180,80,0)';
+      }, 90 + stagger);
+    });
+    setTimeout(() => {
+      el.innerHTML = ''; pillCount = 0; occupied = [];
+      el.style.display = 'none'; el.style.opacity = ''; el.style.transition = '';
+    }, 980);
+  }
+
+  return {
+    show() {
+      pending++;
+      if (pending === 1) showTimer = setTimeout(() => { showTimer = null; activate(); }, 350);
+    },
+    hide() {
+      pending = Math.max(0, pending - 1);
+      if (pending > 0) return;
+      if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+      if (active) deactivate();
+    },
+  };
+})();
+
 async function api(path, opts = {}) {
+  PillsLoader.show();
   const headers = { 'Accept': 'application/json' };
   if (opts.body) headers['Content-Type'] = 'application/json';
   if (state.token) headers['Authorization'] = 'Token ' + state.token;
-  const resp = await fetch(API + path, {
-    method: opts.method || 'GET',
-    headers,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  let data = null;
-  try { data = await resp.json(); } catch (e) { /* пустой ответ */ }
-  return { ok: resp.ok, status: resp.status, data };
+  try {
+    const resp = await fetch(API + path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    let data = null;
+    try { data = await resp.json(); } catch (e) { /* пустой ответ */ }
+    return { ok: resp.ok, status: resp.status, data };
+  } finally {
+    PillsLoader.hide();
+  }
 }
 
 /* ---------- тема оформления (светлая/тёмная) ---------- */
@@ -146,7 +288,7 @@ function showTab(name) {
     a.classList.toggle('active', a.dataset.nav === name);
   });
   window.scrollTo(0, 0);
-  if (name === 'map') initVenueMap();
+  if (name === 'afisha') initVenueMap();
   if (name === 'timeline') renderTimelineView();
   if (name === 'login') renderAdmin();
 }
@@ -237,6 +379,7 @@ async function loadAfisha() {
   $('#afisha-past').style.display = state.past.length ? '' : 'none';
 
   renderMapNext();
+  initVenueMap();
   // Если таймлайн уже открыт — перерисовать свежими данными.
   if (state.tab === 'timeline') renderTimelineView();
 }
@@ -397,6 +540,7 @@ async function loadVenue() {
     applyVenueTitle();
   }
   renderAbout();
+  initVenueMap();
 }
 
 /* Название в шапке: полное (name) или краткое (short_name) — выбор
@@ -498,7 +642,7 @@ async function loadAdminEvents() {
         </div>
       </div>
       <div class="venue-admin-event__btns">
-        <button type="button" class="venue-icon-btn" data-edit="${c.id}" aria-label="Редактировать"><i class="fas fa-pen"></i></button>
+        ${c.date && c.date < state.todayISO ? '' : `<button type="button" class="venue-icon-btn" data-edit="${c.id}" aria-label="Редактировать"><i class="fas fa-pen"></i></button>`}
         <button type="button" class="venue-icon-btn venue-icon-btn--danger" data-del="${c.id}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
       </div>
     </div>`).join('');
@@ -669,11 +813,13 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = new FormData(ev.target);
   const errEl = $('#admin-login-error');
+  PillsLoader.show();
   const resp = await fetch(API + '/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
     body: JSON.stringify({ username: f.get('username'), password: f.get('password') }),
   });
+  PillsLoader.hide();
   const data = await resp.json().catch(() => null);
   if (!resp.ok || !data?.token) {
     errEl.textContent = 'Неверный логин или пароль';
@@ -695,9 +841,11 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
    ================================================================ */
 
 function fetchJSON(url){
+  PillsLoader.show();
   return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}})
     .then(r => r.ok ? r.json() : null)
-    .catch(() => null);
+    .catch(() => null)
+    .finally(() => PillsLoader.hide());
 }
 
 function hashColor(str){
@@ -1338,13 +1486,15 @@ function renderDetail(c, isFull){
   const pricePart = tickets ? '' : (c.price===0 ? ' › Бесплатно' : (c.price ? ` › от ${c.price}руб.` : ''));
   const infoStr = [datePart||'Дата уточняется', venuePart||''].filter(Boolean).join(' › ') + pricePart;
   const srcLink = c.source_link || c.link || '';
+  // description_html приходит уже отрендеренным с сайта (vk_urlize →
+  // enhanced_urlize → linebreaks — все шаблонные теги); fallback — linkify.
+  const descHTML = c.description_html || (c.description ? linkify(c.description) : '');
   const bands = (c.bands||[]).filter(b=>b && b.name);
   const bandsHTML = bands.length ? `<div class="detail__performers"><h3>Исполнители</h3><div class="detail__performers-row">${bands.map(b=>{
     const av = b.avatar ? `<img src="${esc(b.avatar)}" alt="${esc(b.name)}" loading="lazy">` : `<span class="detail__performer-ph"><i class="fas fa-music"></i></span>`;
     const href = b.slug ? esc(siteUrl('/artists/'+b.slug+'/')) : '#';
-    return `<a class="detail__performer" ${b.bg_color? `style="background-color:${esc(b.bg_color)}"`:''} href="${href}" target="_blank" rel="noopener"><span class="detail__performer-av">${av}</span><span class="detail__performer-info"><span class="detail__performer-name">${esc(b.name)}</span>${b.music_style? `<span class="detail__performer-style">${esc(b.music_style)}</span>`:''}</span></a>`;
+    return `<a class="detail__performer${b.bg_color? ' detail__performer--colored':''}" ${b.bg_color? `style="background-color:${esc(b.bg_color)}"`:''} href="${href}" target="_blank" rel="noopener"><span class="detail__performer-av">${av}</span><span class="detail__performer-info"><span class="detail__performer-name">${esc(b.name)}</span>${b.music_style? `<span class="detail__performer-style">${esc(b.music_style)}</span>`:''}</span></a>`;
   }).join('')}</div></div>` : '';
-  const similar = (c.similar||[]).filter(s=>s.slug!==c.slug && (!s.date || s.date>=state.todayISO)).slice(0,10);
   const others = (c.other_sessions||[]).filter(s=>s.slug && s.slug!==c.slug);
   let othersHTML = '';
   if(others.length){
@@ -1380,20 +1530,21 @@ function renderDetail(c, isFull){
       ${routeHref? `<a class="pl-btn detail-route--yandex" href="${routeHref}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> Маршрут</a>`:''}
       <button class="pl-btn pl-btn--secondary" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
     </div>
-    ${c.description? `<div class="detail__desc">${linkify(c.description)}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
+    ${descHTML? `<div class="detail__desc">${descHTML}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
     ${othersHTML}
     ${pushkinHTML(c)}
     ${srcLink? `<div class="detail__site-link"><a href="${esc(srcLink)}" target="_blank" rel="noopener">Источник</a> · <a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`
       : `<div class="detail__site-link"><a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`}
-    ${similar.length? `<div class="detail__similar"><h3>Похожие концерты</h3><div class="horizontal-slider-row">${similar.map(s=>cardHTML(s,{mode:'similar'})).join('')}</div></div>`:''}
   `;
   wireDetailBack();
   const mapBtn = document.getElementById('detail-map-btn');
   if(mapBtn) mapBtn.onclick=()=>{
-    // У нас одна площадка — «На карте» просто ведёт на вкладку карты.
+    // Одна площадка — карта живёт на главной под слайдерами.
     state.detailSlug = null;
-    try{ history.pushState({tab:'map'}, '', location.pathname + location.search); }catch(e){}
-    showTab('map');
+    try{ history.pushState({tab:'afisha'}, '', location.pathname + location.search); }catch(e){}
+    showTab('afisha');
+    const mapEl = document.getElementById('afisha-map');
+    if (mapEl) setTimeout(() => mapEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 }
 
