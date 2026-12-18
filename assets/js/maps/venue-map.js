@@ -33,6 +33,24 @@
         return 'https://yandex.ru/maps/?rtext=~' + lat + ',' + lng + '&rtt=auto';
     }
 
+    // Растровый слой фич (markers) обязан лежать ВЫШЕ всех векторных
+    // подслоёв схемы (icons и др.) — иначе ymaps3 прячет маркеры.
+    // Портировано из static/js/maps/venue-map.js сайта.
+    function featuresLayerZIndex(ymaps3) {
+        try {
+            var layers = ymaps3.YMapDefaultSchemeLayer && ymaps3.YMapDefaultSchemeLayer.defaultProps && ymaps3.YMapDefaultSchemeLayer.defaultProps.layers;
+            if (layers) {
+                var max = -Infinity;
+                Object.keys(layers).forEach(function (k) {
+                    var z = layers[k] && layers[k].zIndex;
+                    if (isFinite(z) && z > max) max = z;
+                });
+                if (isFinite(max)) return max + 100;
+            }
+        } catch (e) {}
+        return 5000;
+    }
+
     /* venue: {name, lat, lng, address, phone}; nextEvents не нужны карте. */
     window.VenueMap = {
         init: function (venue) {
@@ -55,7 +73,7 @@
                     theme: 'light',
                     customization: maps.customization || []
                 }));
-                map.addChild(new ymaps3.YMapDefaultFeaturesLayer({ zIndex: 1 }));
+                map.addChild(new ymaps3.YMapDefaultFeaturesLayer({ zIndex: featuresLayerZIndex(ymaps3) }));
 
                 var marker = new YMapMarker(
                     { coordinates: [venue.lng, venue.lat], zIndex: 10 },

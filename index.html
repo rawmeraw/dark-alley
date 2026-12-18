@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261219e">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219f">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219e">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219f">
 </head>
 <body>
   <header class="pl-header">
@@ -72,10 +72,6 @@
         <h2 class="section-title"><span>Клуб на карте</span></h2>
         <div id="venue-map" class="venue-map"></div>
         <div id="venue-map-card" class="venue-map-card" style="display:none"></div>
-        <div id="map-next" class="venue-map-next" style="display:none">
-          <h2 class="section-title"><span>Ближайшие события</span></h2>
-          <div id="map-next-list"></div>
-        </div>
       </div>
     </section>
 
@@ -113,10 +109,16 @@
       <div id="admin-panel" style="display:none">
         <div class="venue-theme-card">
           <h2 class="section-title"><span>Тема оформления</span></h2>
-          <p class="venue-hint">Единая для всех пользователей приложения.</p>
-          <div class="venue-theme-pills" role="group" aria-label="Тема приложения">
+          <div class="venue-seg" role="group" aria-label="Тема приложения">
             <button type="button" class="tl-pill" data-theme-set="light"><i class="fa-solid fa-sun"></i> Светлая</button>
             <button type="button" class="tl-pill" data-theme-set="dark"><i class="fa-solid fa-moon"></i> Тёмная</button>
+          </div>
+        </div>
+        <div class="venue-theme-card">
+          <h2 class="section-title"><span>Название в шапке</span></h2>
+          <div class="venue-seg" role="group" aria-label="Название клуба">
+            <button type="button" class="tl-pill" data-name-mode="full">Полное</button>
+            <button type="button" class="tl-pill" data-name-mode="short">Краткое</button>
           </div>
         </div>
         <div class="venue-admin-head">
@@ -124,13 +126,8 @@
           <div class="venue-admin-actions">
             <button type="button" id="btn-add-event" class="pl-btn pl-btn--light"><i class="fas fa-plus venue-add-plus"></i> Добавить концерт</button>
             <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
-            <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost"><i class="fas fa-right-from-bracket"></i></button>
+            <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost" aria-label="Выйти"><i class="fas fa-right-from-bracket"></i></button>
           </div>
-        </div>
-        <div class="venue-name-mode">
-          <span class="venue-name-mode__label">Название в шапке:</span>
-          <button type="button" class="tl-pill" data-name-mode="full">Полное</button>
-          <button type="button" class="tl-pill" data-name-mode="short">Краткое</button>
         </div>
         <div id="admin-events"></div>
       </div>
@@ -171,14 +168,14 @@
     <button class="pl-tabbar__btn" data-tab="about" role="tab" aria-selected="false">
       <i class="fa-solid fa-circle-info"></i><span>Информация</span>
     </button>
-    <button class="pl-tabbar__btn" data-tab="login" role="tab" aria-selected="false">
+    <button class="pl-tabbar__btn" data-tab="login" role="tab" aria-selected="false" id="tabbar-login-btn">
       <i class="fa-solid fa-user"></i><span>Профиль</span>
     </button>
   </nav>
 
   <footer class="pl-footer venue-footer">
     <p><a href="https://vk.com/club29932250" target="_blank" rel="noopener">Рок-клуб «Тёмная Аллея»</a> · Пермь, ул. Данщина, 4</p>
-    <p>Автор: Живое! — Афиша Пермь <a href="https://permlive.ru/">permlive.ru</a></p>
+    <p>Автор: Роман Мальцев. Полная версия сайта <a href="https://permlive.ru/">permlive.ru</a></p>
   </footer>
 
   <!-- Индикатор загрузки — «завод» мини-плашек, как на сайте -->
@@ -188,7 +185,7 @@
   <div id="toast" class="pl-toast"></div>
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
-  <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261219e"></script>
+  <script src="./assets/js/maps/venue-map.js?v=20261219f" defer></script>
+  <script type="module" src="./assets/js/app.js?v=20261219f"></script>
 </body>
 </html>

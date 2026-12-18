@@ -88,127 +88,72 @@ function toast(msg) {
   setTimeout(() => el.classList.remove('pl-toast--show'), 2200);
 }
 
-/* ---------- индикатор загрузки «завод пилюль» ----------
-   Порт homepage/demo-pills-loader.html: фиксированная полоска под хедером,
-   разноцветные мини-плашки хаотично появляются/переезжают/гаснут.
-   Показывается с задержкой ~350мс, чтобы не мигать на быстрых ответах. */
+/* ---------- индикатор загрузки «бегущие пилюли» ----------
+   Порт static/js/pills-loader.js с сайта: капсулы бегут слева направо
+   под хедером. Показывается с задержкой ~350мс, чтобы не мигать
+   на быстрых ответах. */
 const PillsLoader = (() => {
   const el = $('#pills-loader');
-  let pending = 0, active = false, showTimer = null;
-  let pillCount = 0, occupied = [], animTimer = null;
-  const colors = [
+  let pending = 0, showTimer = null;
+  let isActive = false, spawnTimer = null, bars = [];
+  const COLORS = [
     'rgba(255, 182, 193, 0.95)','rgba(255, 160, 122, 0.95)','rgba(255, 218, 185, 0.95)',
-    'rgba(255, 200, 124, 0.95)','rgba(173, 216, 230, 0.95)','rgba(230, 230, 250, 0.95)','rgba(221, 160, 221, 0.95)',
+    'rgba(255, 200, 124, 0.95)','rgba(173, 216, 230, 0.95)','rgba(230, 230, 250, 0.95)',
+    'rgba(221, 160, 221, 0.95)','rgba(200, 230, 201, 0.95)',
   ];
-  const rand = (min, max) => Math.random() * (max - min) + min;
+  const color = () => COLORS[(Math.random() * COLORS.length) | 0];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const BAR_TOP = 3, BAR_H = 8, MAX_BARS = 5;
 
-  function addPill() {
-    if (!active || !el) return;
-    const isMobile = window.innerWidth <= 768;
-    const w = isMobile ? 5 : 6, h = isMobile ? 9 : 10;
-    const vw = window.innerWidth || 390;
-    const wPct = (w / vw) * 100, gapPct = (8 / vw) * 100;
-    let leftPct = null;
-    for (let a = 0; a < 50; a++) {
-      const cand = rand(0.5, Math.max(0.5, 99.5 - wPct)), cL = cand, cR = cand + wPct;
-      let hit = false;
-      for (const o of occupied) if (!(cR + gapPct < o.l || cL > o.r + gapPct)) { hit = true; break; }
-      if (!hit) { leftPct = cand; break; }
+  function spawn() {
+    if (!isActive || !el) return;
+    bars = bars.filter(b => b.parentNode);
+    if (bars.length >= MAX_BARS) { spawnTimer = setTimeout(spawn, 160); return; }
+    const vw = el.clientWidth || window.innerWidth || 390;
+    const w = window.innerWidth <= 768 ? 5 : 7;
+    const speed = rand(130, 300);
+    const bar = document.createElement('div');
+    bar.style.cssText =
+      'position:absolute;top:' + BAR_TOP + 'px;left:0;' +
+      'width:' + w + 'px;height:' + BAR_H + 'px;' +
+      'border-radius:' + (BAR_H / 2) + 'px;' +
+      'background:' + color() + ';' +
+      'opacity:0;box-shadow:0 1px 4px rgba(0,0,0,.12);' +
+      'will-change:transform,opacity;';
+    el.appendChild(bar);
+    const travel = vw + w + 16;
+    const dur = (travel / speed) * 1000;
+    bar.style.transform = 'translateX(' + (-(w + 12)) + 'px)';
+    void bar.offsetWidth;
+    bar.style.transition = 'transform ' + dur.toFixed(0) + 'ms linear, opacity .45s ease';
+    bar.style.transform = 'translateX(' + (vw + 12) + 'px)';
+    bar.style.opacity = '0.95';
+    bars.push(bar);
+    if (Math.random() < 0.3) {
+      setTimeout(() => { if (bar.parentNode) bar.style.opacity = '0'; }, dur * rand(0.4, 0.75));
     }
-    if (leftPct === null) { animTimer = setTimeout(addPill, rand(80, 150)); return; }
-    const bg = colors[Math.floor(Math.random() * colors.length)];
-    const pill = document.createElement('div');
-    pill.className = 'pill';
-    pill.style.width = w + 'px'; pill.style.height = h + 'px'; pill.style.borderRadius = '2px';
-    pill.style.background = bg; pill.style.left = leftPct.toFixed(1) + '%'; pill.style.top = '0';
-    pill.style.boxShadow = '0 0 5px ' + bg + ', 0 0 10px ' + bg.replace('0.95', '0.50');
-    const ar = Math.random(); let anim;
-    if (ar < 0.45) anim = 'pill-fade ' + rand(0.30, 0.45).toFixed(2) + 's ease-out forwards';
-    else if (ar < 0.75) anim = 'pill-pop ' + rand(0.35, 0.50).toFixed(2) + 's cubic-bezier(0.34,1.5,0.64,1) forwards';
-    else anim = 'pill-flip ' + rand(0.32, 0.46).toFixed(2) + 's ease-out forwards';
-    pill.style.animation = anim;
-    const entry = { l: leftPct, r: leftPct + wPct };
-    occupied.push(entry);
-    el.appendChild(pill); pillCount++;
-    const lt = rand(0.9, 2.9);
-    const r = Math.random(); let mode;
-    if (r < 0.22) mode = 'collapse'; else if (r < 0.44) mode = 'fall'; else if (r < 0.60) mode = 'fade'; else mode = 'move';
-    function doFinal(m) {
-      if (!pill.parentNode) return;
-      if (m === 'collapse') {
-        pill.style.transition = 'opacity 0.35s ease-in, transform 0.35s cubic-bezier(0.6,0,0.85,0.2), box-shadow 0.35s ease-in';
-        pill.style.opacity = '0'; pill.style.transform = 'scaleX(0.18) scaleY(0.85)'; pill.style.boxShadow = 'none';
-      } else if (m === 'fall') {
-        pill.style.transition = 'opacity 0.40s ease-in, transform 0.40s cubic-bezier(0.55,0.05,0.85,0.2), box-shadow 0.40s ease-in';
-        pill.style.opacity = '0'; pill.style.transform = 'translateY(14px) scale(0.9)'; pill.style.boxShadow = 'none';
-      } else {
-        pill.style.transition = 'opacity 0.38s ease-out, box-shadow 0.38s ease-out';
-        pill.style.opacity = '0'; pill.style.boxShadow = 'none';
-      }
-      setTimeout(() => {
-        if (pill.parentNode) pill.parentNode.removeChild(pill);
-        const idx = occupied.indexOf(entry); if (idx !== -1) occupied.splice(idx, 1);
-        pillCount = Math.max(0, pillCount - 1);
-      }, 420);
-    }
-    if (mode === 'move') {
-      const moveAt = lt * rand(0.35, 0.60);
-      setTimeout(() => {
-        if (!pill.parentNode) return;
-        let newLeft = null;
-        for (let att = 0; att < 40; att++) {
-          const cand = rand(0.5, Math.max(0.5, 99.5 - wPct)), cL = cand, cR = cand + wPct;
-          let hit = false;
-          for (const o of occupied) { if (o === entry) continue; if (!(cR + gapPct < o.l || cL > o.r + gapPct)) { hit = true; break; } }
-          if (!hit) { newLeft = cand; break; }
-        }
-        if (newLeft === null) { doFinal(Math.random() < 0.5 ? 'collapse' : 'fall'); return; }
-        entry.l = newLeft; entry.r = newLeft + wPct;
-        pill.style.transition = 'left 0.55s cubic-bezier(0.34,1.2,0.64,1), opacity 0.35s ease, transform 0.35s ease';
-        pill.style.left = newLeft.toFixed(1) + '%';
-        const remain = lt - moveAt, after = Math.max(0.35, remain - 0.55);
-        setTimeout(() => { const rr = Math.random(); doFinal(rr < 0.4 ? 'collapse' : rr < 0.75 ? 'fall' : 'fade'); }, after * 1000);
-      }, moveAt * 1000);
-    } else {
-      setTimeout(() => doFinal(mode), lt * 1000);
-    }
-    const maxPills = Math.floor((window.innerWidth + 8) / (w + 8));
-    if (pillCount >= maxPills) { animTimer = setTimeout(() => { if (active) addPill(); }, 200); return; }
-    animTimer = setTimeout(addPill, rand(20, 70));
+    setTimeout(() => {
+      try { bar.remove(); } catch (e) {}
+      const idx = bars.indexOf(bar); if (idx >= 0) bars.splice(idx, 1);
+    }, dur + 500);
+    spawnTimer = setTimeout(spawn, rand(120, 320));
   }
 
   function activate() {
-    if (!el || active) return;
-    active = true; pillCount = 0; occupied = [];
-    el.innerHTML = '';
-    el.style.display = 'block'; el.style.opacity = ''; el.style.transition = '';
-    addPill();
+    if (!el || isActive) return;
+    isActive = true;
+    el.innerHTML = ''; bars = [];
+    el.style.display = 'block'; el.style.opacity = '1';
+    spawn();
   }
   function deactivate() {
-    if (!el) { active = false; return; }
-    active = false;
-    if (animTimer) { clearTimeout(animTimer); animTimer = null; }
-    const pills = el.querySelectorAll('.pill');
-    if (!pills.length) { el.style.display = 'none'; return; }
-    el.style.transition = 'opacity 0.75s cubic-bezier(0.4,0,0.7,0)';
+    isActive = false;
+    if (spawnTimer) { clearTimeout(spawnTimer); spawnTimer = null; }
+    if (!el) return;
     el.style.opacity = '0';
-    pills.forEach((p, idx) => {
-      const stagger = Math.floor(rand(0, 140) + (idx % 4) * 35);
-      p.style.animation = 'none';
-      p.style.transition = 'filter 0.12s ease ' + stagger + 'ms, box-shadow 0.14s ease ' + stagger + 'ms';
-      p.style.filter = 'brightness(1.22) saturate(1.18)';
-      setTimeout(() => {
-        if (!p.parentNode) return;
-        const dimDur = rand(0.55, 0.78).toFixed(2);
-        p.style.transition = 'opacity ' + dimDur + 's cubic-bezier(0.5,0,0.8,0) ' + stagger + 'ms, transform ' + dimDur + 's cubic-bezier(0.5,0,0.8,0) ' + stagger + 'ms, box-shadow ' + (dimDur * 0.7).toFixed(2) + 's ease-out ' + stagger + 'ms, filter ' + dimDur + 's ease-out ' + stagger + 'ms';
-        p.style.opacity = '0'; p.style.transform = 'scale(0.92) translateY(1px)';
-        p.style.filter = 'brightness(0.55) sepia(0.35) saturate(1.05)'; p.style.boxShadow = '0 0 2px rgba(255,180,80,0)';
-      }, 90 + stagger);
-    });
     setTimeout(() => {
-      el.innerHTML = ''; pillCount = 0; occupied = [];
-      el.style.display = 'none'; el.style.opacity = ''; el.style.transition = '';
-    }, 980);
+      if (!isActive) { el.innerHTML = ''; bars = []; el.style.display = 'none'; }
+    }, 300);
   }
 
   return {
@@ -220,7 +165,7 @@ const PillsLoader = (() => {
       pending = Math.max(0, pending - 1);
       if (pending > 0) return;
       if (showTimer) { clearTimeout(showTimer); showTimer = null; }
-      if (active) deactivate();
+      if (isActive) deactivate();
     },
   };
 })();
@@ -582,17 +527,25 @@ async function checkManager() {
    как на сайте — ссылка ведёт на ту же вкладку управления. */
 function updateHeaderAuth() {
   const link = $('#header-login-link');
-  if (!link) return;
-  const span = link.querySelector('span');
-  const icon = link.querySelector('i');
-  if (state.isManager && state.username) {
-    span.textContent = state.username;
-    icon.className = 'fa-solid fa-user';
-    link.title = 'Кабинет организатора';
+  const tabBtn = $('#tabbar-login-btn');
+  if (!link && !tabBtn) return;
+  const authed = state.isManager && state.username;
+  const span = link && link.querySelector('span');
+  const icon = link && link.querySelector('i');
+  if (authed) {
+    if (span) span.textContent = state.username;
+    if (icon) icon.className = 'fa-solid fa-user';
+    if (link) link.title = 'Кабинет организатора';
   } else {
-    span.textContent = 'Профиль';
-    icon.className = 'fa-solid fa-right-to-bracket';
-    link.title = '';
+    if (span) span.textContent = 'Профиль';
+    if (icon) icon.className = 'fa-solid fa-right-to-bracket';
+    if (link) link.title = '';
+  }
+  if (tabBtn) {
+    const tspan = tabBtn.querySelector('span');
+    const ticon = tabBtn.querySelector('i');
+    if (tspan) tspan.textContent = authed ? state.username : 'Профиль';
+    if (ticon) ticon.className = 'fa-solid fa-user';
   }
 }
 
@@ -1049,13 +1002,13 @@ function ticketVendor(url){
 function buyBtnLabel(price, offers, brand){
   const list = (offers||[]).filter(o=>o && Number(o.price)>0);
   const byBrand = brand ? list.find(o=>o.brand===brand) : null;
-  if(byBrand) return 'от ' + Number(byBrand.price).toLocaleString('ru-RU') + ' руб.';
+  if(byBrand) return 'Купить от ' + Number(byBrand.price).toLocaleString('ru-RU') + ' руб.';
   if(list.length){
     const min = Math.min.apply(null, list.map(o=>Number(o.price)));
-    return 'от ' + min.toLocaleString('ru-RU') + ' руб.';
+    return 'Купить от ' + min.toLocaleString('ru-RU') + ' руб.';
   }
   if(price===0 && !(offers&&offers.length)) return 'Бесплатно';
-  if(Number(price)>0) return 'от ' + Number(price).toLocaleString('ru-RU') + ' руб.';
+  if(Number(price)>0) return 'Купить от ' + Number(price).toLocaleString('ru-RU') + ' руб.';
   return 'Купить билеты';
 }
 function ticketBtnHTML(tickets, price, vendor, cid, offers){
@@ -1474,8 +1427,10 @@ function renderDetail(c, isFull){
   const datePart = dObj ? `${fmtHeaderDate(dObj)}${c.time? ' в '+c.time.slice(0,5):''}` : '';
   const venuePart = c.place_name||c.place?.name||'';
   const imgUrl = c.main_image || '';
-  const heroImg = imgUrl ? `<img class="detail__img" src="${esc(imgUrl)}" alt="${esc(c.title)}">` : `<div class="detail__img detail__img--placeholder"></div>`;
-  const badge = `<div class="detail__views-badge"><i class="fa-solid fa-eye"></i> ${Number(c.views_total||0).toLocaleString('ru-RU')}</div>`;
+  const isPastEvent = c.date && c.date < state.todayISO;
+  const heroImg = imgUrl ? `<img class="detail__img${isPastEvent?' detail__img--past':''}" src="${esc(imgUrl)}" alt="${esc(c.title)}">` : `<div class="detail__img detail__img--placeholder"></div>`;
+  const badge = `<div class="detail__views-badge"><i class="fa-solid fa-eye"></i> ${Number(c.views_total||0).toLocaleString('ru-RU')}</div>`
+    + (isPastEvent ? `<div class="detail__past-badge"><i class="fa-solid fa-clock-rotate-left"></i> Концерт прошёл</div>` : '');
   const heart = state.hasAccount
     ? `<button class="detail__like${state.likedIds[c.id]?' liked':''}" data-id="${c.id}" aria-label="Лайк"><i class="fa-solid fa-fire"></i>${Number(c.likes_total||0)?`<span class="card-like-count">${c.likes_total}</span>`:''}</button>` : '';
   const tags = (c.tags||[]).map((t,i)=>`<span class="detail-tag" data-type="${esc((t.type||'other').toLowerCase())}" data-index="${i%4}">${esc(t.name)}</span>`).join('');
@@ -1485,7 +1440,6 @@ function renderDetail(c, isFull){
   // Цена в «крошках» не нужна, если есть кнопка покупки — она её уже показывает.
   const pricePart = tickets ? '' : (c.price===0 ? ' › Бесплатно' : (c.price ? ` › от ${c.price}руб.` : ''));
   const infoStr = [datePart||'Дата уточняется', venuePart||''].filter(Boolean).join(' › ') + pricePart;
-  const srcLink = c.source_link || c.link || '';
   // description_html приходит уже отрендеренным с сайта (vk_urlize →
   // enhanced_urlize → linebreaks — все шаблонные теги); fallback — linkify.
   const descHTML = c.description_html || (c.description ? linkify(c.description) : '');
@@ -1533,8 +1487,6 @@ function renderDetail(c, isFull){
     ${descHTML? `<div class="detail__desc">${descHTML}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
     ${othersHTML}
     ${pushkinHTML(c)}
-    ${srcLink? `<div class="detail__site-link"><a href="${esc(srcLink)}" target="_blank" rel="noopener">Источник</a> · <a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`
-      : `<div class="detail__site-link"><a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`}
   `;
   wireDetailBack();
   const mapBtn = document.getElementById('detail-map-btn');
