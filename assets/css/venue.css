@@ -177,8 +177,9 @@
 .venue-admin-logout{margin-top:18px;width:100%;justify-content:center;color:var(--pl-muted)}
 /* Кликабельная строка концерта в админке → публичная деталка. */
 .venue-admin-event--link{cursor:pointer}
-.venue-admin-event--link .venue-admin-event__title{text-decoration:underline;text-decoration-style:dashed;text-underline-offset:3px;text-decoration-color:rgba(0,0,0,.25)}
-.venue-admin-event--link:hover .venue-admin-event__title{text-decoration-color:rgba(0,0,0,.6)}
+.venue-admin-event--draft{cursor:pointer}
+.venue-admin-event--link .venue-admin-event__title,.venue-admin-event--draft .venue-admin-event__title{text-decoration:underline;text-decoration-style:dashed;text-underline-offset:3px;text-decoration-color:rgba(0,0,0,.25)}
+.venue-admin-event--link:hover .venue-admin-event__title,.venue-admin-event--draft:hover .venue-admin-event__title{text-decoration-color:rgba(0,0,0,.6)}
 /* <button class="pl-btn"> не наследует шрифт страницы — иначе
    «На карте» выглядит мельче, чем «Маршрут» (<a>). */
 button.pl-btn{font-family:inherit;font-size:inherit}

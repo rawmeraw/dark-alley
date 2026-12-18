@@ -60,7 +60,8 @@
                 window.__PermLiveMapsCdn = true;
                 ymaps3.import.registerCdn('https://cdn.jsdelivr.net/npm/{package}', [
                     '@yandex/ymaps3-default-ui-theme@0.0',
-                    '@yandex/ymaps3-clusterer@0.0'
+                    '@yandex/ymaps3-clusterer@0.0',
+                    '@yandex/ymaps3-layers-extra@0.0'
                 ]);
             }
             return ymaps3.import(name);

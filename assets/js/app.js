@@ -519,7 +519,15 @@ async function checkManager() {
   if (!state.token) { state.isManager = false; updateHeaderAuth(); return false; }
   const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
   state.isManager = resp.ok;
-  if (!state.isManager) { state.username = ''; localStorage.removeItem(USERNAME_KEY); }
+  // Ник не стираем при 403: сайт-логин валиден, просто нет прав на
+  // управление — в шапке пусть остаётся имя. Чистим только при 401
+  // (протухший/невалидный токен).
+  if (resp.status === 401) {
+    state.username = '';
+    state.token = '';
+    localStorage.removeItem(USERNAME_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  }
   updateHeaderAuth();
   return state.isManager;
 }
@@ -585,8 +593,14 @@ let adminScrollBound = false;
 
 function adminEventRowHTML(c) {
   const slug = c.slug || '';
+  const isPast = c.date && c.date < state.todayISO;
+  // Прошедшие — только просмотр: ни редактирования, ни удаления.
+  const hasBtns = !isPast;
+  // Неопубликованные публичная деталка не отдаёт — клик ведёт в форму.
+  const unpublished = c.is_published === false;
+  const openable = slug && !unpublished;
   return `
-    <div class="venue-admin-event${slug ? ' venue-admin-event--link' : ''}" data-id="${c.id}"${slug ? ` data-slug="${esc(slug)}" tabindex="0" role="link"` : ''}>
+    <div class="venue-admin-event${openable ? ' venue-admin-event--link' : unpublished ? ' venue-admin-event--draft' : ''}" data-id="${c.id}"${slug ? ` data-slug="${esc(slug)}"` : ''}${unpublished ? ' data-unpublished="1"' : ''}${openable ? ' tabindex="0" role="link"' : ''}>
       ${c.image ? `<img class="venue-admin-event__thumb" src="${esc(c.image)}" alt="">` : '<div class="venue-admin-event__thumb"><i class="fas fa-music"></i></div>'}
       <div class="venue-admin-event__info">
         <p class="venue-admin-event__title">${esc(c.title)}</p>
@@ -596,18 +610,23 @@ function adminEventRowHTML(c) {
           ${c.is_cancelled ? '<span class="venue-flag venue-flag--off">Отменён</span>' : ''}
         </div>
       </div>
-      <div class="venue-admin-event__btns">
-        ${c.date && c.date < state.todayISO ? '' : `<button type="button" class="venue-icon-btn" data-edit="${c.id}" aria-label="Редактировать"><i class="fas fa-pen"></i></button>`}
+      ${hasBtns ? `<div class="venue-admin-event__btns">
+        <button type="button" class="venue-icon-btn" data-edit="${c.id}" aria-label="Редактировать"><i class="fas fa-pen"></i></button>
         <button type="button" class="venue-icon-btn venue-icon-btn--danger" data-del="${c.id}" aria-label="Удалить"><i class="fas fa-trash"></i></button>
-      </div>
+      </div>` : ''}
     </div>`;
 }
 
 function bindAdminRows(box) {
-  box.querySelectorAll('.venue-admin-event--link').forEach(row => {
+  box.querySelectorAll('.venue-admin-event--link, .venue-admin-event--draft').forEach(row => {
     if (row.dataset.bound) return;
     row.dataset.bound = '1';
-    const open = () => { if (row.dataset.slug) openDetail(row.dataset.slug); };
+    const open = () => {
+      // Неопубликованный — публичной страницы нет, открываем форму
+      // (там же галочка «Опубликовано»).
+      if (row.dataset.unpublished) { openEventForm(Number(row.dataset.id)); return; }
+      if (row.dataset.slug) openDetail(row.dataset.slug);
+    };
     row.addEventListener('click', open);
     row.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
   });
