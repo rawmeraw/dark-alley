@@ -117,9 +117,9 @@
 .venue-form-ok{color:#2e7d32;font-size:13px;margin:0}
 
 /* --- таймлайн (строки как на сайте) --- */
-#concert-container .schedule-event{cursor:pointer}
-#concert-container .schedule-title{color:var(--pl-ink)}
-#concert-container .schedule-title:hover{color:var(--pl-red)}
+#concert-container .schedule-event,#concert-container-past .schedule-event{cursor:pointer}
+#concert-container .schedule-title,#concert-container-past .schedule-title{color:var(--pl-ink)}
+#concert-container .schedule-title:hover,#concert-container-past .schedule-title:hover{color:var(--pl-red)}
 
 @media(min-width:768px){
   .venue-about{max-width:640px;margin:0 auto}

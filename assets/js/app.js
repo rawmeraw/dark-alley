@@ -9,6 +9,9 @@ try { bridge && bridge.send('VKWebAppSetViewSettings', { status_bar_style: 'ligh
 
 // ?api=http://host:port/api/v1 — переопределение для локальной отладки.
 const API = new URLSearchParams(location.search).get('api') || 'https://permlive.ru/api/v1';
+// Деталка/офферы — легаси site API (как в vkminiapp_new), не v1.
+const API_BASE = API.replace(/\/api\/v1\/?$/, '');
+const TICKET_CLICK_SOURCE = 'vkapp';
 const PLACE_SLUG = 'dark_alley';
 const VENUE_NAME = 'Тёмная Аллея';
 const TOKEN_KEY = 'dark_alley_token';
@@ -25,6 +28,16 @@ const state = {
   past: [],
   token: localStorage.getItem(TOKEN_KEY) || '',
   isManager: false,
+  // деталка (порт из vkminiapp_new)
+  todayISO: toISO(new Date()),
+  detailSlug: null,
+  detailCache: {},
+  prevView: 'afisha',
+  prevScroll: 0,
+  likedIds: {},
+  hasAccount: false,
+  vkUserId: null,
+  vkParams: null,
 };
 
 /* ---------- helpers ---------- */
@@ -83,6 +96,11 @@ async function api(path, opts = {}) {
 /* ---------- табы ---------- */
 
 function showTab(name) {
+  // Тап по таббару из открытой деталки — выходим из неё.
+  if (name !== 'detail' && state.detailSlug) {
+    state.detailSlug = null;
+    try { history.pushState({ tab: name }, '', location.pathname + location.search); } catch (e) {}
+  }
   $$('.view').forEach(v => v.classList.remove('view--active'));
   const view = $('#view-' + name);
   if (view) view.classList.add('view--active');
@@ -118,84 +136,79 @@ function bindSliderArrows(root) {
   requestAnimationFrame(sync);
 }
 
-function eventCardHTML(c) {
-  const img = c.image
-    ? `<img class="card-img" src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" decoding="async">`
-    : `<div class="card-img-placeholder"></div>`;
-  const meta = [fmtDateTime(c.date, c.time), fmtPrice(c)].filter(Boolean).join(' · ');
-  const cancelled = c.is_cancelled ? '<span class="venue-flag venue-flag--off">Отменён</span>' : '';
-  const soldOut = c.is_sold_out ? '<span class="venue-flag">Распродано</span>' : '';
-  const buy = (c.tickets && !c.is_cancelled && !c.is_sold_out)
-    ? `<a class="card-buy-chip" href="${esc(c.tickets)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><i class="fa-solid fa-ticket"></i> ${c.price === 0 ? 'Бесплатно' : 'Купить билет'}</a>`
-    : '';
-  return `<article class="concert-card venue-card" data-id="${c.id}" role="button" tabindex="0"
-      style="--card-bg-color:${esc(c.bg_color || '#f0ece6')}">
-    <div class="card-img-wrapper">${img}${cancelled}${soldOut}${buy}</div>
-    <div class="card-info">
-      <h3 class="card-title">${esc(c.title)}</h3>
-      <div class="card-meta">${esc(meta)}</div>
-      <div class="card-footer"><div class="card-tags"></div></div>
-    </div>
-  </article>`;
-}
-
-function renderSlider(rowId, events) {
+// Карточки — cardHTML из vkminiapp_new (порт, см. блок деталки ниже).
+// opts: {mode:'upcoming'|'past'|'date'|'similar', rank, hasMore, total, badgeId, onSeeAll}
+function renderSlider(rowId, events, opts = {}) {
   const row = $('#' + rowId);
   if (!row) return;
-  row.innerHTML = events.map(eventCardHTML).join('');
+  const html = events.map(c => cardHTML(c, { mode: opts.mode || 'upcoming' })).join('')
+    || '<p style="padding:12px;color:#999">Нет событий</p>';
+  // innerHTML только при изменении — не пересоздаём <img> на каждый ре-рендер
+  const marker = html + '|' + (opts.hasMore ? 'more' : '');
+  if (row._plHtml !== marker) {
+    row._plHtml = marker;
+    row.innerHTML = html;
+    try {
+      const eagerN = window.innerWidth >= 768 ? 5 : 2;
+      row.querySelectorAll('img.card-img').forEach((img, i) => {
+        if (i < eagerN) { img.loading = 'eager'; img.setAttribute('fetchpriority', 'high'); }
+      });
+    } catch (e) {}
+  }
+  const oldSee = row.querySelector('.see-all-card');
+  if (oldSee) oldSee.remove();
+  if (opts.hasMore) {
+    const more = document.createElement('a');
+    more.className = 'concert-card see-all-card';
+    more.style.background = 'linear-gradient(135deg,#e14425,#ff6b35)';
+    more.href = '#';
+    more.innerHTML = `<div class="see-all-wrapper"><div class="see-all-content"><div class="see-all-icon"><i class="fa-solid fa-arrow-right"></i></div><div class="see-all-text">Смотреть все ${opts.total}</div><div class="see-all-count">${opts.total} ${plural(opts.total, 'концерт', 'концерта', 'концертов')}</div></div></div>`;
+    more.addEventListener('click', e => { e.preventDefault(); opts.onSeeAll && opts.onSeeAll(); });
+    row.appendChild(more);
+  }
+  const badge = opts.badgeId ? document.getElementById(opts.badgeId) : null;
+  if (badge) {
+    if (opts.hasMore) {
+      badge.textContent = `Всего ${opts.total}`;
+      badge.style.display = 'inline-flex';
+      badge.onclick = e => { e.preventDefault(); opts.onSeeAll && opts.onSeeAll(); };
+    } else badge.style.display = 'none';
+  }
   bindSliderArrows(row.closest('.horizontal-slider'));
-  row.querySelectorAll('.venue-card').forEach(card => {
-    const open = () => openEventSheet(Number(card.dataset.id));
-    card.addEventListener('click', open);
-    card.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
-  });
 }
 
 function allEvents() { return [...state.upcoming, ...state.past]; }
 
-function openEventSheet(id) {
-  const c = allEvents().find(e => e.id === id);
-  if (!c) return;
-  const overlay = $('#event-sheet-overlay');
-  const sheet = $('#event-sheet');
-  const content = $('#sheet-content');
-  const meta = [fmtDateTime(c.date, c.time), c.place?.name, fmtPrice(c)].filter(Boolean).join(' · ');
-  content.innerHTML = `
-    ${c.image ? `<img class="venue-sheet-img" src="${esc(c.image)}" alt="${esc(c.title)}">` : '<div class="venue-sheet-img--empty"><i class="fas fa-music"></i></div>'}
-    <h3 class="venue-sheet-title">${esc(c.title)}</h3>
-    <div class="venue-sheet-meta">${esc(meta)}</div>
-    ${c.is_cancelled ? '<div class="venue-form-error">Концерт отменён</div>' : ''}
-    ${c.is_sold_out ? '<div class="venue-form-error">Билеты распроданы</div>' : ''}
-    ${c.price ? `<div class="venue-sheet-price">${esc(fmtPrice(c))}</div>` : ''}
-    ${c.description ? `<div class="venue-sheet-desc">${esc(c.description)}</div>` : ''}
-    <div class="venue-sheet-actions">
-      ${c.tickets && !c.is_cancelled ? `<a class="pl-btn" href="${esc(c.tickets)}" target="_blank" rel="noopener"><i class="fas fa-ticket"></i> Купить билет</a>` : ''}
-      ${c.url ? `<a class="pl-btn pl-btn--light" href="${esc(c.url)}" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> На permlive.ru</a>` : ''}
-    </div>`;
-  overlay.classList.add('sheet-overlay--show');
-  sheet.classList.add('sheet--open');
+function scrollToTimeline() {
+  const tl = $('#afisha-timeline');
+  if (tl && tl.style.display !== 'none') {
+    tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
-
-function closeSheet() {
-  $('#event-sheet-overlay')?.classList.remove('sheet-overlay--show');
-  $('#event-sheet')?.classList.remove('sheet--open');
-}
-$('#event-sheet-overlay')?.addEventListener('click', closeSheet);
-$('#event-sheet .sheet__close')?.addEventListener('click', closeSheet);
 
 /* ---------- афиша ---------- */
 
 async function loadAfisha() {
   const [up, past] = await Promise.all([
-    api(`/venue/${PLACE_SLUG}/events/?scope=upcoming&limit=50`),
-    api(`/venue/${PLACE_SLUG}/events/?scope=past&limit=30`),
+    api(`/venue/${PLACE_SLUG}/events/?scope=upcoming&limit=100`),
+    api(`/venue/${PLACE_SLUG}/events/?scope=past&limit=100`),
   ]);
-  state.upcoming = up.ok ? (up.data.results || []) : [];
-  state.past = past.ok ? (past.data.results || []) : [];
+  // Нормализуем в формат карточек vkminiapp_new (slug, main_image, offers…)
+  state.upcoming = (up.ok ? (up.data.results || []) : []).map(normalizeApiConcertLight);
+  state.past = (past.ok ? (past.data.results || []) : []).map(normalizeApiConcertLight);
 
-  renderSlider('upcoming-row', state.upcoming.slice(0, SLIDER_LIMIT));
-  renderSlider('past-row', state.past.slice(0, SLIDER_LIMIT));
-  renderTimeline(state.upcoming.slice(SLIDER_LIMIT));
+  const hasMoreUp = state.upcoming.length > SLIDER_LIMIT;
+  const hasMorePast = state.past.length > SLIDER_LIMIT;
+  renderSlider('upcoming-row', state.upcoming.slice(0, SLIDER_LIMIT), {
+    mode: 'upcoming', hasMore: hasMoreUp, total: state.upcoming.length,
+    badgeId: 'upcoming-badge', onSeeAll: scrollToTimeline,
+  });
+  renderSlider('past-row', state.past.slice(0, SLIDER_LIMIT), {
+    mode: 'past', hasMore: hasMorePast, total: state.past.length,
+    badgeId: 'past-badge', onSeeAll: scrollToPastTimeline,
+  });
+  renderTimeline(state.upcoming, 'afisha-timeline', 'concert-container');
+  renderTimeline(state.past.slice().reverse(), 'afisha-past-timeline', 'concert-container-past');
   const hasAny = state.upcoming.length || state.past.length;
   $('#afisha-empty').style.display = hasAny ? 'none' : '';
   $('#afisha-upcoming').style.display = state.upcoming.length ? '' : 'none';
@@ -204,34 +217,35 @@ async function loadAfisha() {
   renderMapNext();
 }
 
-/* Таймлайн предстоящих сверх слайдера — разметка строк как на сайте
-   (.schedule-day/.schedule-event), клик открывает шторку события. */
-function renderTimeline(events) {
-  const wrap = $('#afisha-timeline');
-  const box = $('#concert-container');
+/* Таймлайн афиши — разметка строк как на сайте (.schedule-day/.schedule-event),
+   клик открывает полную страницу события. Для прошедших передаём reverse. */
+function renderTimeline(events, wrapId = 'afisha-timeline', boxId = 'concert-container') {
+  const wrap = $('#' + wrapId);
+  const box = $('#' + boxId);
   if (!wrap || !box) return;
   if (!events.length) { wrap.style.display = 'none'; box.innerHTML = ''; return; }
   wrap.style.display = '';
 
-  const todayISO = toISO(new Date());
+  const todayISO = state.todayISO;
   const tmr = parseISO(todayISO); tmr.setDate(tmr.getDate() + 1);
   const tmrISO = toISO(tmr);
 
   const groups = {};
   events.forEach(c => { (groups[c.date] = groups[c.date] || []).push(c); });
+  const dates = Object.keys(groups).sort();
 
-  box.innerHTML = Object.keys(groups).sort().map(date => {
+  box.innerHTML = dates.map(date => {
     const isToday = date === todayISO, isTomorrow = date === tmrISO;
     const d = parseISO(date);
     const label = isToday ? 'Сегодня'
       : isTomorrow ? 'Завтра'
-      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+      : `${WD[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== parseISO(todayISO).getFullYear() ? ' ' + d.getFullYear() : ''}`;
     const rows = groups[date]
       .slice()
       .sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')))
       .map(c => {
-        const meta = [c.place?.name, c.tags?.[0]?.name, fmtPrice(c)].filter(Boolean).join(' › ');
-        return `<div class="schedule-event" data-id="${c.id}">
+        const meta = [c.place?.name, c.tags?.[0]?.name, c.price ? `${c.price} руб.` : ''].filter(Boolean).join(' › ');
+        return `<div class="schedule-event" data-slug="${esc(c.slug || '')}">
           <span class="schedule-time">${esc((c.time || '').slice(0, 5))}</span>
           <span class="schedule-title">${esc(c.title)}${c.is_cancelled ? ' <span class="venue-flag venue-flag--off">отменён</span>' : ''}</span>
           <span class="schedule-details">${esc(meta)}</span>
@@ -243,8 +257,20 @@ function renderTimeline(events) {
     </div>`;
   }).join('');
 
-  box.querySelectorAll('.schedule-event').forEach(row =>
-    row.addEventListener('click', () => openEventSheet(Number(row.dataset.id))));
+  box.querySelectorAll('.schedule-event').forEach(row => {
+    const slug = row.dataset.slug;
+    if (!slug) return;
+    const open = () => openDetail(slug);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+  });
+}
+
+function scrollToPastTimeline() {
+  const tl = $('#afisha-past-timeline');
+  if (tl && tl.style.display !== 'none') {
+    tl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function renderMapNext() {
@@ -257,17 +283,20 @@ function renderMapNext() {
   list.innerHTML = next.map(c => {
     const d = parseISO(c.date);
     const dd = d ? `<b>${d.getDate()}</b>${MONTHS[d.getMonth()].slice(0, 3)}` : '';
-    return `<div class="venue-map-next__row" data-id="${c.id}" role="button" tabindex="0">
+    const price = c.price ? `${c.price} руб.` : '';
+    return `<div class="venue-map-next__row" data-slug="${esc(c.slug || '')}" role="button" tabindex="0">
       <div class="venue-map-next__date">${dd}</div>
       <div style="flex:1;min-width:0">
         <div class="venue-map-next__title">${esc(c.title)}</div>
-        <div class="venue-map-next__meta">${esc([c.time ? String(c.time).slice(0,5) : '', fmtPrice(c)].filter(Boolean).join(' · '))}</div>
+        <div class="venue-map-next__meta">${esc([c.time ? String(c.time).slice(0,5) : '', price].filter(Boolean).join(' · '))}</div>
       </div>
       <i class="fas fa-chevron-right" style="color:#ccc"></i>
     </div>`;
   }).join('');
   list.querySelectorAll('.venue-map-next__row').forEach(row => {
-    const open = () => openEventSheet(Number(row.dataset.id));
+    const slug = row.dataset.slug;
+    if (!slug) return;
+    const open = () => openDetail(slug);
     row.addEventListener('click', open);
     row.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
   });
@@ -575,10 +604,775 @@ $('#admin-login-form')?.addEventListener('submit', async ev => {
   await renderAdmin();
 });
 
+/* ================================================================
+   Детальная страница концерта — порт из vkminiapp_new/app.js
+   (renderDetail, офферы, промокоды, linkify). Данные — легаси
+   site API /api/concert/<slug>/, как в мини-аппе.
+   ================================================================ */
+
+function fetchJSON(url){
+  return fetch(url, {headers:{'X-Requested-With':'XMLHttpRequest'}})
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null);
+}
+
+function hashColor(str){
+  let h=0; for(let i=0;i<str.length;i++) h=(h*31 + str.charCodeAt(i))>>>0;
+  const pastels=['#e8d5c4','#d5e8c4','#c4d5e8','#e8c4d5','#d8c4e8','#c4e8d5','#f0d5b8','#c8e0f0'];
+  return pastels[h % pastels.length];
+}
+function optimizeMiniImage(url){
+  if(!url || typeof url!=='string') return url;
+  try{
+    if(url.includes('vkuserphoto.ru') || url.includes('userapi.com')){
+      if(url.match(/cs=\d+x\d+/)) return url.replace(/cs=\d+x\d+/, 'cs=200x200');
+      const sep = url.includes('?') ? '&' : '?';
+      return url + sep + 'cs=200x200';
+    }
+    if(url.includes('cdn.qtickets.tech')) return url;
+    if(url.includes('ponominalu.ru/media/i/')) return url.replace(/\/media\/i\/\d+x\d+\//, '/media/i/400x300/');
+    if(url.includes('live.mts.ru/image/')) return url;
+    if(url.includes('mycdn.me') && url.includes('size=')) return url.replace(/size=[^&]+/, 'size=200x200');
+  }catch(e){}
+  return url;
+}
+function extractSlug(urlOrSlug){
+  if(!urlOrSlug) return '';
+  if(String(urlOrSlug).includes('/')){
+    const m=String(urlOrSlug).match(/\/event\/([^\/\?#]+)/);
+    if(m) return m[1];
+    const parts=String(urlOrSlug).split('/').filter(Boolean);
+    return parts[parts.length-1]||'';
+  }
+  return String(urlOrSlug);
+}
+function plural(n, one, few, many){
+  n = Math.abs(Number(n)) || 0;
+  const d10 = n % 10, d100 = n % 100;
+  if(d10 === 1 && d100 !== 11) return one;
+  if(d10 >= 2 && d10 <= 4 && (d100 < 10 || d100 >= 20)) return few;
+  return many;
+}
+function shortMonthRu(dateObj){
+  const m=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  return m[dateObj.getMonth()];
+}
+function fmtWeekday(d){ return WD[d.getDay()]; }
+function fmtDay(d){ return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+function fmtHeaderDate(d){
+  if(toISO(d)===state.todayISO) return 'Сегодня';
+  const today=parseISO(state.todayISO); const tmr=new Date(today); tmr.setDate(today.getDate()+1);
+  if(toISO(d)===toISO(tmr)) return 'Завтра';
+  return `${fmtWeekday(d)}, ${fmtDay(d)}`;
+}
+function fmtShortDate(d){
+  if(toISO(d)===state.todayISO) return 'Сегодня';
+  const today=parseISO(state.todayISO); const tmr=new Date(today); tmr.setDate(today.getDate()+1);
+  if(toISO(d)===toISO(tmr)) return 'Завтра';
+  return `${d.getDate()} ${shortMonthRu(d)}`;
+}
+function fmtUpcomingDate(d, timeStr){
+  if(toISO(d)===state.todayISO) return timeStr ? timeStr.slice(0,5) : 'Сегодня';
+  const tmr=new Date(parseISO(state.todayISO)); tmr.setDate(tmr.getDate()+1);
+  if(toISO(d)===toISO(tmr)) return 'Завтра';
+  return fmtShortDate(d);
+}
+function sessionMetaText(c){
+  const n = Number(c && c.session_count || 0);
+  if(!n || n < 2) return '';
+  const pc = Number(c.session_places_count || 0);
+  const sess = n + ' ' + plural(n, 'сеанс', 'сеанса', 'сеансов');
+  if(c.session_cross_place && pc > 1) return ' · ' + sess + ' в ' + pc + ' ' + plural(pc, 'месте', 'местах', 'местах');
+  return ' · ' + sess;
+}
+function siteUrl(path){ return API_BASE + path; }
+function siteEventUrl(slug){ return siteUrl('/event/'+encodeURIComponent(slug)+'/'); }
+function cityQuery(){ return 'city=perm'; }
+function normalizePrice(v){
+  if (v === '' || v == null) return '';
+  const n = Number(v);
+  return isFinite(n) ? n : v;
+}
+// Координаты карточки v1-API приходят как place.lat/lng — detail ждёт
+// строку «lat, lon» для кнопки «Маршрут».
+function placeCoordsString(place){
+  if(!place) return '';
+  if(place.coordinates) return place.coordinates;
+  if(place.lat!=null && place.lng!=null) return `${place.lat}, ${place.lng}`;
+  return '';
+}
+function normalizeApiConcert(c){
+  const slug = c.slug || extractSlug(c.url||c.link||'');
+  const placeName = c.place?.name || c.place_name || '';
+  const bg = c.bg_color || c.place?.bg_color || hashColor(slug||placeName||String(c.id));
+  const img = c.main_image || c.image || c.images?.[0]?.url || '';
+  const place = c.place ? {...c.place} : {name:placeName, coordinates:'', address:c.address||''};
+  if(!place.coordinates) place.coordinates = placeCoordsString(place);
+  if(!place.slug && c.place?.slug) place.slug=c.place.slug;
+  const offers = Array.isArray(c.platform_offers) ? c.platform_offers
+    : (Array.isArray(c.ticket_offers) ? c.ticket_offers : []);
+  const bestOffer = offers.find(o=>o && o.is_min) || offers[0] || null;
+  return {
+    id:c.id, title:c.title||c.name||'Без названия', slug, date:(c.date||'').slice(0,10), time:(c.time||'19:00').slice(0,5),
+    place, place_name: placeName,
+    bg_color: bg, main_image: img, images: c.images||[], price: normalizePrice(c.price),
+    ticket_vendor: c.ticket_vendor || '',
+    cached_rating: String(c.cached_rating||c.rating||c.display_rating||'3.0'), display_rating: String(c.display_rating||c.rating||c.cached_rating||'3.0'),
+    reviews_count: Number(c.reviews_count||0), reviews_avg: (c.reviews_avg==null?null:parseFloat(c.reviews_avg)),
+    is_paid: !!c.is_paid, tickets:c.tickets||'', link:c.link||c.source_link||'',
+    is_sold_out: !!c.is_sold_out, is_cancelled: !!c.is_cancelled,
+    is_pushkin_card: !!c.is_pushkin_card,
+    likes_total: Number(c.likes_total||0),
+    date_added: c.date_added||null, views_total: Number(c.views_total||0),
+    ticket_brand: c.ticket_brand|| (bestOffer ? bestOffer.brand : '') || '',
+    ticket_url: c.ticket_url|| (bestOffer ? bestOffer.url : '') || c.tickets || '',
+    ticket_price: c.ticket_price!=null? Number(c.ticket_price): (bestOffer && bestOffer.price!=null? Number(bestOffer.price): null),
+    offer_brands: Array.isArray(c.offer_brands) && c.offer_brands.length ? c.offer_brands
+      : [...new Set(offers.map(o=>o && o.brand).filter(Boolean))],
+    platform_offers: offers,
+    price_checked_at: c.price_checked_at||'',
+    old_price: c.old_price!=null? Number(c.old_price): null,
+    new_price: c.new_price!=null? Number(c.new_price): null,
+    drop_rub: c.drop_rub!=null? Number(c.drop_rub): null,
+    session_count: Number(c.session_count||0),
+    session_places_count: Number(c.session_places_count||0),
+    session_cross_place: !!c.session_cross_place,
+    other_sessions: (Array.isArray(c.other_sessions)? c.other_sessions : []).map(s=>({
+      slug: s.slug||'', date: (s.date||'').slice(0,10), time: (s.time||'').slice(0,5),
+      place_name: s.place_name||''
+    })),
+    other_sessions_cross_place: !!c.other_sessions_cross_place,
+    tags: c.tags||[], description:c.description||'', description_html: c.description_html||'', bands: c.bands||[], similar: (c.similar||[]).map(normalizeApiConcertLight),
+    yandex_promocodes: c.yandex_promocodes||[], yandex_promo_ad_marking: c.yandex_promo_ad_marking||'',
+    pushkin_promo_link: c.pushkin_promo_link||'', pushkin_ad_marking: c.pushkin_ad_marking||''
+  };
+}
+function normalizeApiConcertLight(c){
+  const slug = c.slug || extractSlug(c.url||c.link||'');
+  const placeName = c.place?.name || c.place_name || '';
+  const bg = c.bg_color || c.place?.bg_color || hashColor(slug||placeName||String(c.id));
+  const img = c.main_image || c.image || '';
+  const offers = Array.isArray(c.ticket_offers)? c.ticket_offers : (Array.isArray(c.platform_offers)? c.platform_offers : []);
+  const bestOffer = offers.find(o=>o && o.is_min) || offers[0] || null;
+  const place = c.place ? {...c.place} : {name:placeName, coordinates:''};
+  if(!place.coordinates) place.coordinates = placeCoordsString(place);
+  return {
+    id:c.id, title:c.title||c.name||'Без названия', slug, date:(c.date||'').slice(0,10), time:(c.time||'19:00').slice(0,5),
+    place, place_name: placeName,
+    bg_color: bg, main_image: img, price: normalizePrice(c.price),
+    ticket_vendor: c.ticket_vendor || '',
+    cached_rating: String(c.cached_rating||c.rating||c.display_rating||'3.0'), display_rating: String(c.display_rating||c.rating||c.cached_rating||'3.0'),
+    is_paid: !!c.is_paid, tickets:c.tickets||'', tags: c.tags||[], description:'',
+    is_sold_out: !!c.is_sold_out, is_cancelled: !!c.is_cancelled,
+    is_pushkin_card: !!c.is_pushkin_card,
+    likes_total: Number(c.likes_total||0),
+    date_added: c.date_added||null, views_total: Number(c.views_total||0),
+    ticket_brand: c.ticket_brand|| (bestOffer ? bestOffer.brand : '') || '',
+    ticket_url: c.ticket_url|| (bestOffer ? bestOffer.url : '') || c.tickets || '',
+    ticket_price: c.ticket_price!=null? Number(c.ticket_price): (bestOffer && bestOffer.price!=null? Number(bestOffer.price): null),
+    offer_brands: Array.isArray(c.offer_brands) && c.offer_brands.length ? c.offer_brands
+      : [...new Set(offers.map(o=>o && o.brand).filter(Boolean))],
+    session_count: Number(c.session_count||0),
+    session_places_count: Number(c.session_places_count||0),
+    session_cross_place: !!c.session_cross_place
+  };
+}
+
+/* --- карточки слайдеров (порт cardHTML из vkminiapp_new) --- */
+
+const CARD_BRAND_LOGO = {
+  mts:'mts.webp', yandex:'yandex_afisha.svg', afisha:'afisha.svg',
+  kassir:'kassir.svg', ticketland:'ticketland.svg', qtickets:'qtickets.svg',
+  tbank:'tbank.svg'
+};
+function cardBrandLogo(brand, cls){
+  const f = CARD_BRAND_LOGO[brand];
+  return f ? `<img src="./assets/img/${f}" alt="" class="${cls}">` : '<i class="fa-solid fa-ticket"></i>';
+}
+function cardBadgesHTML(c){
+  let out='';
+  if(c.is_sold_out && !c.is_cancelled)
+    out += '<div class="card-badge sold-out-badge" title="Все билеты распроданы"><i class="fa-solid fa-ticket"></i> Билеты закончились</div>';
+  if(c.is_pushkin_card)
+    out += '<div class="card-badge pushkin-badge" title="Можно оплатить Пушкинской картой"><i class="fa-solid fa-ticket"></i> Пушкинская карта</div>';
+  return out;
+}
+function ticketVendor(url){
+  const u = String(url||'').toLowerCase();
+  const m = /erid=([^&\s]+)/.exec(u);
+  if(u.includes('tbank-online.com')) return 'tbank';
+  if(u.includes('afisha.ru') || u.includes('yyczo.com')) return 'afisha';
+  if(u.includes('vxrlm.com') || u.includes('kassir.ru')) return 'kassir';
+  if(u.includes('ficca2021.com')) return 'ticketland';
+  if(u.includes('afisha.yandex.ru') || (m && /^\d/.test(m[1]))) return 'yandex';
+  if(u.includes('cake.permlive.ru/go')) return 'mts';
+  if(u.includes('ticketland.ru')) return 'ticketland';
+  if(u.includes('qtickets')) return 'qtickets';
+  return 'default';
+}
+function buyBtnLabel(price, offers, brand){
+  const list = (offers||[]).filter(o=>o && Number(o.price)>0);
+  const byBrand = brand ? list.find(o=>o.brand===brand) : null;
+  if(byBrand) return 'от ' + Number(byBrand.price).toLocaleString('ru-RU') + ' руб.';
+  if(list.length){
+    const min = Math.min.apply(null, list.map(o=>Number(o.price)));
+    return 'от ' + min.toLocaleString('ru-RU') + ' руб.';
+  }
+  if(price===0 && !(offers&&offers.length)) return 'Бесплатно';
+  if(Number(price)>0) return 'от ' + Number(price).toLocaleString('ru-RU') + ' руб.';
+  return 'Купить билеты';
+}
+function ticketBtnHTML(tickets, price, vendor, cid, offers){
+  let v = vendor || ticketVendor(tickets);
+  const priced = (offers||[]).filter(o=>o && Number(o.price)>0 && o.url);
+  if(priced.length){
+    const _prio = {yandex:0, tbank:1, ticketland:2, afisha:3, kassir:4};
+    const _pr = b => (_prio[b] != null ? _prio[b] : 9);
+    const ch = priced.reduce((a,o)=> (Number(o.price)<Number(a.price)
+      || (Number(o.price)===Number(a.price) && _pr(o.brand) < _pr(a.brand))) ? o : a, priced[0]);
+    v = ch.brand;
+    tickets = ch.url;
+  }
+  const label = esc(buyBtnLabel(price, offers, v));
+  let html;
+  if(v==='yandex') html = `<a class="detail-ticket detail-ticket--yandex" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/yandex_afisha.svg" alt="Яндекс Афиша"><span>${label}</span></a>`;
+  else if(v==='mts') html = `<a class="detail-ticket detail-ticket--mts" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/mts.webp" alt="МТС Live"><span>${label}</span></a>`;
+  else if(v==='ticketland') html = `<a class="detail-ticket detail-ticket--ticketland" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/ticketland.svg" alt="Ticketland"><span>${label}</span></a>`;
+  else if(v==='afisha') html = `<a class="detail-ticket detail-ticket--afisha" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/afisha.svg" alt="Афиша"><span>${label}</span></a>`;
+  else if(v==='kassir') html = `<a class="detail-ticket detail-ticket--kassir" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/kassir.svg" alt="KASSIR.RU"><span>${label}</span></a>`;
+  else if(v==='tbank') html = `<a class="detail-ticket detail-ticket--tbank" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/tbank.svg" alt="Т-Афиша"><span>${label}</span></a>`;
+  else if(v==='qtickets') html = `<a class="detail-ticket detail-ticket--qtickets" href="${esc(tickets)}" target="_blank" rel="noopener"><img src="./assets/img/qtickets.svg" alt="Qtickets"><span>${label}</span></a>`;
+  else html = `<a class="detail-ticket" href="${esc(tickets)}" target="_blank" rel="noopener"><i class="fas fa-ticket"></i><span>${label}</span></a>`;
+  if(cid){
+    html = html.replace(/class="detail-ticket([^"]*)"/,
+      'class="detail-ticket$1 js-ticket-ping" data-concert-id="' + esc(String(cid)) +
+      '" data-ticket-source="' + TICKET_CLICK_SOURCE + '"');
+  }
+  return html;
+}
+function cardBuyChipHTML(c){
+  if(c.is_sold_out || c.is_cancelled) return '';
+  const brand = c.ticket_brand || '';
+  const url = c.ticket_url || c.tickets || '';
+  if(!url) return '';
+  const effPrice = (c.ticket_price!=null && Number(c.ticket_price)>0) ? Number(c.ticket_price) : c.price;
+  let label;
+  if(c.price===0) label='Бесплатно';
+  else if(effPrice) label=`Купить от ${effPrice} руб.`;
+  else label='Купить билет';
+  if(c.old_price && effPrice && c.old_price>effPrice)
+    label = `<s class="card-buy-chip-old">${esc(String(c.old_price))} руб.</s> ${esc(String(effPrice))} руб.`;
+  if(brand==='yandex')
+    return `<span class="card-buy-chip card-buy-chip--yandex">${cardBrandLogo(brand,'card-buy-chip-logo')}${label}</span>`;
+  const jsUrl = String(url).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  return `<span class="card-buy-chip card-buy-chip--${esc(brand||'default')}" role="link" tabindex="0" data-concert-id="${esc(String(c.id))}" data-ticket-source="card" onclick="event.preventDefault();event.stopPropagation();window.open('${jsUrl}','_blank','noopener')" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();window.open('${jsUrl}','_blank','noopener')}">${cardBrandLogo(brand,'card-buy-chip-logo')}${label}</span>`;
+}
+function cardOfferChipsHTML(c){
+  const brands = Array.isArray(c.offer_brands) ? c.offer_brands : [];
+  if(brands.length<2) return '';
+  return `<span class="card-offer-chips" aria-hidden="true">${brands.map(b=>`<span class="card-offer-chip card-offer-chip--${esc(b)}">${cardBrandLogo(b,'')}</span>`).join('')}</span>`;
+}
+function cardHTML(c, opts={}){
+  const isTop10 = !!opts.rank;
+  const isUpcoming = opts.mode==='upcoming';
+  const isDateSlider = opts.mode==='date';
+  const rank=opts.rank? `<div class="card-rank">${opts.rank}</div>`:'';
+  const ratingVal = c.display_rating||c.cached_rating||'';
+  const ratingNum = parseFloat(c.cached_rating||0);
+  let ratingBadge='';
+  if(ratingVal && ratingNum>=4) ratingBadge = `<div class="card-rating-badge ${ratingNum>=5?'featured':''}"><i class="fa-solid fa-star"></i> ${esc(ratingVal)}</div>`;
+  let priceTag = c.price===0? 'бесплатно' : c.price? `${c.price}руб.`: '';
+  let tagHtml='';
+  if(!isTop10){
+    if(c.tags && c.tags.length){
+      const first = esc(c.tags[0].name);
+      if(c.tags.length>1) tagHtml = `<span class="tag">${first} <span class="tag-count">+${c.tags.length-1}</span></span>`;
+      else tagHtml = `<span class="tag">${first}</span>`;
+    }
+  }
+  const venue = esc(c.place_name||c.place?.name||'');
+  const bg = c.bg_color || hashColor(c.slug||venue||String(c.id));
+  const imgUrl = c.main_image ? optimizeMiniImage(c.main_image) : '';
+  const img = imgUrl? `<img class="card-img" src="${esc(imgUrl)}" alt="${esc(c.title)}" loading="lazy" decoding="async">` : `<div class="card-img-placeholder"></div>`;
+  const slug = c.slug || extractSlug(c.url||'');
+  const href = slug ? `#/event/${esc(slug)}/` : '#';
+  const dObj = parseISO(c.date);
+  let dateText='';
+  if(isDateSlider){
+    dateText = c.time ? c.time.slice(0,5) : fmtShortDate(dObj);
+  } else if(isUpcoming){
+    dateText = fmtUpcomingDate(dObj, c.time);
+  } else {
+    dateText = fmtShortDate(dObj);
+  }
+  const heart = state.hasAccount
+    ? `<span class="card-like${state.likedIds[c.id]?' liked':''}" data-id="${c.id}" role="button" aria-label="Лайк"><i class="fa-solid fa-fire"></i>${Number(c.likes_total||0)?`<span class="card-like-count">${c.likes_total}</span>`:''}</span>`
+    : '';
+  const badges = cardBadgesHTML(c);
+  const buyChip = cardBuyChipHTML(c);
+  const offerChips = cardOfferChipsHTML(c);
+  return `<a class="concert-card" href="${href}" data-slug="${esc(slug)}" data-id="${c.id}" style="--card-bg-color:${esc(bg)}">
+    <div class="card-img-wrapper">${img}${rank}${ratingBadge}${badges}${heart}${offerChips}${buyChip}</div>
+    <div class="card-info">
+      <h3 class="card-title">${esc(c.title)}</h3>
+      <div class="card-meta">${esc(dateText)} › ${venue}${sessionMetaText(c)}${priceTag? ' · '+priceTag:''}</div>
+      <div class="card-footer"><div class="card-tags">${tagHtml}</div></div>
+    </div>
+  </a>`;
+}
+
+/* --- linkify (порт extras.py urlize для описаний) --- */
+function linkify(s){
+  s = String(s||'').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  let t = esc(s);
+  t = t.replace(/\[<a[^>]*href="https?:\/\/vk\.(?:com|ru)\/(event|club|id|public)(\d+)[^"]*"[^>]*>https?:\/\/vk\.[^|]+\|([^<]+)<\/a>\s*([^\]]*)\]/g,
+    function(m, type, id, t1, t2){ return `<a href="https://vk.com/${type}${id}" target="_blank" rel="noopener">${(t1+' '+t2).trim()}</a>`; });
+  t = t.replace(/\[<a[^>]*href="https?:\/\/vk\.(?:com|ru)\/([a-zA-Z0-9_.]+)[^"]*"[^>]*>https?:\/\/vk\.[^|]+\|([^<]+)<\/a>\s*([^\]]*)\]/g,
+    function(m, user, t1, t2){ return `<a href="https://vk.com/${user}" target="_blank" rel="noopener">${(t1+' '+t2).trim()}</a>`; });
+  t = t.replace(/\[https?:\/\/vk\.me\/([^|\]]+)\|(.+?)\]/g, '<a href="https://vk.me/$1" target="_blank" rel="noopener">$2</a>');
+  t = t.replace(/\[vk\.me\/([^|\]]+)\|(.+?)\]/g, '<a href="https://vk.me/$1" target="_blank" rel="noopener">$2</a>');
+  t = t.replace(/\[https?:\/\/vk\.(?:com|ru)\/(event|club|id|public)(\d+)\|(.+?)\]/g, '<a href="https://vk.com/$1$2" target="_blank" rel="noopener">$3</a>');
+  t = t.replace(/\[https?:\/\/vk\.(?:com|ru)\/([a-zA-Z0-9_.]+)\|(.+?)\]/g, '<a href="https://vk.com/$1" target="_blank" rel="noopener">$2</a>');
+  t = t.replace(/\[https?:\/\/vk\.(?:com|ru)\/(wall-?\d+_\d+)\|(.+?)\]/g, '<a href="https://vk.com/$1" target="_blank" rel="noopener">$2</a>');
+  t = t.replace(/\[https?:\/\/vk\.(?:com|ru)\/([^|\]]+)\|(.+?)\]/g, '<a href="https://vk.com/$1" target="_blank" rel="noopener">$2</a>');
+  t = t.replace(/\[(event|club|id|public)(\d+?)\|(.+?)\]/g, '<a href="https://vk.com/$1$2" target="_blank" rel="noopener">$3</a>');
+  t = t.replace(/\[\s*((?:https?:\/\/|mailto:|www\.)[^|\]\s<>"'`]+)\s*\|\s*([^|\]\[]+?)\s*\]/g,
+    function(m, target, label){
+      if (/^www\./i.test(target)) target = 'https://' + target;
+      return `<a href="${target}" target="_blank" rel="noopener">${label}</a>`;
+    });
+  t = t.replace(/\[\s*((?:www\.)?[a-zA-Z0-9][-a-zA-Z0-9]*(?:\.[a-zA-Z0-9][-a-zA-Z0-9]*)*\.[a-zA-Z]{2,}(?:\/[^|\]\s<>"'`]*)?)\s*\|\s*([^|\]\[]+?)\s*\]/g,
+    function(m, target, label){
+      if (!/^https?:\/\//i.test(target)) target = 'https://' + target;
+      return `<a href="${target}" target="_blank" rel="noopener">${label}</a>`;
+    });
+  t = t.replace(/\[([a-zA-Z0-9_.]+)\|(.+?)\]/g, '<a href="https://vk.com/$1" target="_blank" rel="noopener">$2</a>');
+  const held = [];
+  t = t.replace(/<a\s[^>]*>.*?<\/a>/gi, function(m){ held.push(m); return `\u0000${held.length-1}\u0000`; });
+  t = t.replace(/https?:\/\/[^\s<>"|\[\]]+/g, function(url){
+    return `<a href="${url}" target="_blank" rel="noopener">${url.replace(/^https?:\/\//, '')}</a>`;
+  });
+  t = t.replace(/<a\s[^>]*>.*?<\/a>/gi, function(m){ held.push(m); return `\u0000${held.length-1}\u0000`; });
+  t = t.replace(/(^|[^a-zA-Z0-9._%+\-/])((?:mailto:)?[a-zA-Z0-9._%+-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,})/gi,
+    function(m, pre, address){
+      const shown = address.replace(/^mailto:/i, '');
+      held.push(`<a href="mailto:${shown}" target="_blank" rel="noopener">${shown}</a>`);
+      return pre + `\u0000${held.length-1}\u0000`;
+    });
+  t = t.replace(/\b[a-zA-Z0-9][-a-zA-Z0-9]*(?:\.[a-zA-Z0-9][-a-zA-Z0-9]*)*\.[a-zA-Z]{2,}(?:\/[^\s<>"'|\[\]]*)?/g, '<a href="https://$&" target="_blank" rel="noopener">$&</a>');
+  t = t.replace(/\u0000(\d+)\u0000/g, function(m, i){ return held[+i]; });
+  return t.replace(/\n/g, '<br>');
+}
+
+/* --- «Где купить билет» / промокоды / Пушкинская карта (порт) --- */
+
+function yandexPromosHTML(c){
+  const promos = c.yandex_promocodes || [];
+  if(!promos.length) return '';
+  const items = promos.map((p,i)=>{
+    const cond = `при заказе от ${p.min_price} руб.${p.new_only ? ' · только для новых пользователей' : ' · для всех пользователей'}`;
+    return `<div class="vk-po-promo${i?' vk-po-promo--sep':''}" data-link="${esc(p.referral_link||'')}" data-ad="${esc(p.ad_marking||'')}" onclick="copyVkPromo(this.querySelector('.vk-promo-code'))">`
+      + `<div class="vk-po-promo-info"><span class="vk-po-promo-discount">${esc(p.discount_text||'')}</span> `
+      + `<span class="vk-po-promo-cond">${esc(cond)}</span></div>`
+      + `<div class="vk-po-promo-actions">`
+      + `<button type="button" class="vk-promo-code" data-code="${esc(p.code||'')}" onclick="event.stopPropagation();copyVkPromo(this)">`
+      + `<span class="vk-promo-code-text">${esc(p.code||'')}</span> <i class="fa-solid fa-copy"></i></button>`
+      + `</div>`
+      + `</div>`;
+  }).join('');
+  return `<div class="vk-po-promos">`
+    + `<p class="vk-po-note" style="margin:.2rem 0 .3rem">Промокоды нужно вводить в мобильном приложении Яндекс Афиша:</p>`
+    + items
+    + `</div>`;
+}
+function offerPriceText(o){
+  if(!o || !(Number(o.price)>0)) return '';
+  return 'от ' + Number(o.price).toLocaleString('ru-RU')
+    + (o.price_max && Number(o.price_max)>Number(o.price) ? ' до ' + Number(o.price_max).toLocaleString('ru-RU') : '')
+    + ' руб.';
+}
+function offerBuyHTML(o, brand, hasPromos){
+  const priceText = offerPriceText(o);
+  if(brand==='yandex' && hasPromos){
+    return `<a class="vk-po-buy mpromo-apply mpromo-apply--off" data-price-text="${esc(priceText)}" title="Сначала скопируйте промокод">Скопируйте промокод</a>`
+      + `<span class="vk-po-adv mpromo-detail-adv" hidden></span>`;
+  }
+  return `<a class="vk-po-buy" href="${esc(o.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(priceText || 'Выбрать билеты')} <i class="fas fa-arrow-right"></i></a>`
+    + (o.adv? `<span class="vk-po-adv">${esc(o.adv)}</span>`:'');
+}
+function offersUpdatedLabel(iso, count){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  var now = new Date();
+  var subj = count === 1 ? 'Цена обновлена' : 'Цены обновлены';
+  function pluralRu(n, one, few, many){
+    n = Math.abs(Math.round(n));
+    if(n % 10 === 1 && n % 100 !== 11) return one;
+    if(n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) return few;
+    return many;
+  }
+  var deltaMin = Math.floor((now - d) / 60000);
+  if(deltaMin < 10) return subj + ' только что';
+  if(deltaMin < 60) return subj + ' ' + deltaMin + ' ' + pluralRu(deltaMin, 'минуту', 'минуты', 'минут') + ' назад';
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var diffDays = Math.round((today - dd) / 864e5);
+  if(diffDays === 0 && deltaMin < 240){
+    var h = Math.floor(deltaMin / 60);
+    return subj + ' ' + h + ' ' + pluralRu(h, 'час', 'часа', 'часов') + ' назад';
+  }
+  var MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  var day = diffDays === 0 ? 'сегодня' : (diffDays === 1 ? 'вчера' : d.getDate() + ' ' + MON[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : ''));
+  var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
+  return subj + ' ' + day + ' в ' + hh + ':' + mm;
+}
+window.refreshMiniOffers = function(btn){
+  var slug = btn && btn.dataset ? btn.dataset.slug : '';
+  var c = slug ? state.detailCache[slug] : null;
+  if(!slug || !c || btn.disabled) return;
+  btn.disabled = true;
+  btn.classList.add('is-spinning');
+  fetchJSON(`${API_BASE}/api/concert/${encodeURIComponent(slug)}/offers/?${cityQuery()}`)
+    .then(function(oj){
+      if(oj && Array.isArray(oj.offers)){
+        c.platform_offers = oj.offers;
+        if(oj.price_checked_at) c.price_checked_at = oj.price_checked_at;
+        if(oj.is_sold_out!==undefined) c.is_sold_out = !!oj.is_sold_out;
+        if(oj.is_cancelled!==undefined) c.is_cancelled = !!oj.is_cancelled;
+        if(state.detailSlug===slug) renderDetail(c, true);
+      }
+    }).catch(function(){}).finally(function(){
+      btn.disabled = false;
+      btn.classList.remove('is-spinning');
+    });
+};
+function platformOffersHTML(c){
+  const offers = (c.platform_offers||[]).filter(o=>o && o.url);
+  const promos = yandexPromosHTML(c);
+  const hasPromos = (c.yandex_promocodes||[]).length>0;
+  if(!offers.length){
+    return promos ? `<div class="vk-po-box"><h3>Промокоды Яндекс Афиши</h3>${promos}<a class="vk-po-buy mpromo-apply mpromo-apply--off" title="Сначала скопируйте промокод">Скопируйте промокод</a><span class="vk-po-adv mpromo-detail-adv" hidden></span></div>` : '';
+  }
+  const upd = offersUpdatedLabel(c.price_checked_at, offers.length);
+  const note = (upd ? upd + ' · ' : '') + 'Мы не берем комиссию с покупки';
+  const rowList = [];
+  offers.forEach(o=>{
+    const brand = o.brand || 'default';
+    rowList.push(`<div class="vk-po-row" data-brand="${esc(brand)}">`
+      + `<span class="vk-po-logo">${cardBrandLogo(brand,'')}</span>`
+      + `<a class="vk-po-name" href="${esc(o.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(o.platform||o.name||'Билеты')}</a>`
+      + offerBuyHTML(o, brand, hasPromos)
+      + `</div>`);
+  });
+  if(promos){
+    const yi = offers.findIndex(o=>o.brand==='yandex');
+    if(yi >= 0) rowList.splice(yi + 1, 0, promos);
+    else rowList.push(promos);
+  }
+  return `<div class="vk-po-box"><h3>Где купить билет${offers.length>1?' ('+offers.length+')':''}</h3>`
+    + `<p class="vk-po-note vk-po-note--head"><button type="button" class="vk-po-refresh" data-slug="${esc(c.slug||'')}" onclick="refreshMiniOffers(this)" title="Обновить цены" aria-label="Обновить цены"><i class="fas fa-rotate-right"></i></button><span>${esc(note)}</span></p>`
+    + `<div class="vk-po-table">${rowList.join('')}</div>`
+    + `</div>`;
+}
+window.copyVkPromo = function(btn){
+  const code = btn.getAttribute('data-code') || '';
+  document.querySelectorAll('.vk-promo-code').forEach(other=>{
+    if(other!==btn){
+      other.classList.remove('copied');
+      const t = other.querySelector('.vk-promo-code-text');
+      if(t) t.textContent = other.getAttribute('data-code') || '';
+    }
+  });
+  const label = btn.querySelector('.vk-promo-code-text');
+  const done = ()=>{
+    btn.classList.add('copied'); if(label) label.textContent = 'Скопировано!';
+    try{
+      const row = btn.closest('.vk-po-promo,.vk-promo-item');
+      const box = btn.closest('.vk-po-box,.vk-promo-box') || document;
+      const apply = box.querySelector('.mpromo-apply');
+      if(apply && row){
+        const link = row.getAttribute('data-link')||'';
+        if(link){
+          apply.setAttribute('href', link);
+          apply.classList.remove('mpromo-apply--off');
+          apply.removeAttribute('title');
+          apply.textContent = apply.getAttribute('data-price-text') || 'Применить промокод на Яндекс Афиша';
+        }
+        const adv = box.querySelector('.mpromo-detail-adv');
+        if(adv){
+          adv.textContent = (code ? 'Промокод ' + code + ' · ' : '') + (row.getAttribute('data-ad')||'');
+          adv.hidden = false;
+        }
+      }
+    }catch(e){}
+  };
+  const execFallback = ()=>{
+    const ta = document.createElement('textarea');
+    ta.value = code; ta.setAttribute('readonly','');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); done();
+  };
+  const bridgeCopy = ()=>{
+    try{
+      if(typeof bridge !== 'undefined' && bridge && bridge.send){
+        bridge.send('VKWebAppCopyText', {text: code}).then(done).catch(execFallback);
+      } else execFallback();
+    }catch(e){ execFallback(); }
+  };
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done).catch(bridgeCopy);
+    } else bridgeCopy();
+  }catch(e){ bridgeCopy(); }
+};
+function pushkinHTML(c){
+  if(!c.is_pushkin_card) return '';
+  return `<div class="vk-pushkin-box"><h3>Оплата Пушкинской картой</h3>`
+    + `<p class="vk-pushkin-sub">Этот концерт можно оплатить Пушкинской картой при покупке билетов в Ticketland</p>`
+    + (c.pushkin_promo_link ? `<a class="vk-pushkin-link" href="${esc(c.pushkin_promo_link)}" target="_blank" rel="noopener">Мероприятия по Пушкинской карте</a>` : '')
+    + (c.pushkin_ad_marking ? `<p class="vk-pushkin-ad">${esc(c.pushkin_ad_marking)}</p>` : '')
+    + `</div>`;
+}
+
+/* --- open/close/fetch/render детали --- */
+
+function pingMiniView(concertId){
+  try{
+    concertId = Number(concertId);
+    if(!concertId) return;
+    const payload={concert_id: concertId};
+    if(state.vkUserId) payload.vk_user_id=state.vkUserId;
+    if(state.vkParams) payload.vk_params=state.vkParams;
+    fetch(API_BASE+'/api/vk/view/', {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
+      body: JSON.stringify(payload)
+    }).catch(()=>{});
+  }catch(e){}
+}
+function detailFromCache(slug){
+  return allEvents().find(c=>c.slug===slug) || state.detailCache[slug] || null;
+}
+async function fetchDetail(slug){
+  if(state.detailCache[slug] && state.detailCache[slug]._full) return state.detailCache[slug];
+  let url = `${API_BASE}/api/concert/${encodeURIComponent(slug)}/?${cityQuery()}`;
+  if(state.vkUserId) url += `&vk_user_id=${encodeURIComponent(state.vkUserId)}`;
+  const j = await fetchJSON(url);
+  if(j && j.slug){
+    const c = normalizeApiConcert(j);
+    fetchJSON(`${API_BASE}/api/concert/${encodeURIComponent(slug)}/offers/?${cityQuery()}`)
+      .then(function(oj){
+        if(oj && Array.isArray(oj.offers)){
+          c.platform_offers = oj.offers;
+          c.price_checked_at = oj.price_checked_at || '';
+          if(oj.is_sold_out!==undefined) c.is_sold_out = !!oj.is_sold_out;
+          if(oj.is_cancelled!==undefined) c.is_cancelled = !!oj.is_cancelled;
+          if(state.detailCache[slug]===c && state.detailSlug===slug) renderDetail(c, true);
+        }
+      }).catch(function(){});
+    c._full = true;
+    if(j.is_liked) state.likedIds[c.id]=true;
+    state.detailCache[slug]=c;
+    return c;
+  }
+  return null;
+}
+function detailEl(){ return $('#detail-content'); }
+async function openDetail(slug, push=true){
+  slug = (slug||'').replace(/\/+$/,'');
+  if(!slug) return;
+  if(!state.detailSlug){
+    state.prevView = currentTab();
+    try{ state.prevScroll = window.scrollY; }catch(e){ state.prevScroll=0; }
+  }
+  state.detailSlug = slug;
+  $$('.view').forEach(v => v.classList.remove('view--active'));
+  $('#view-detail').classList.add('view--active');
+  $$('.pl-tabbar__btn').forEach(b => { b.classList.remove('pl-tabbar__btn--active'); b.setAttribute('aria-selected','false'); });
+  window.scrollTo({top:0});
+  const cached = detailFromCache(slug);
+  renderDetail(cached, false);
+  if(push){
+    try{ history.pushState({detail:slug}, '', `#/event/${slug}/`); }catch(e){ location.hash=`#/event/${slug}/`; }
+  }
+  try{ bridge && bridge.send('VKWebAppSetViewSettings',{status_bar_style:'light', action_bar_color:'#ffffff'}); }catch(e){}
+  const full = await fetchDetail(slug);
+  if(state.detailSlug!==slug) return;
+  if(full) renderDetail(full, true);
+  else if(!cached){
+    const el = detailEl();
+    if(el) el.innerHTML = `<button class="detail__back" id="detail-back"><i class="fa-solid fa-arrow-left"></i> Назад</button><div class="detail__skeleton">Не удалось загрузить концерт.<br><a href="${esc(siteEventUrl(slug))}" target="_blank" rel="noopener">Открыть на сайте</a></div>`;
+    wireDetailBack();
+  }
+  pingMiniView((full && full.id) || (cached && cached.id));
+  wireDetailBack();
+}
+function currentTab(){
+  const b = document.querySelector('.pl-tabbar__btn.pl-tabbar__btn--active');
+  return b ? b.dataset.tab : 'afisha';
+}
+function closeDetail(push=true){
+  state.detailSlug = null;
+  $('#view-detail')?.classList.remove('view--active');
+  const back = state.prevView && state.prevView!=='detail' ? state.prevView : 'afisha';
+  if(push){
+    try{ history.pushState({tab:back}, '', location.pathname + location.search); }catch(e){}
+  }
+  showTab(back);
+  if(state.prevScroll!=null){ requestAnimationFrame(()=> window.scrollTo({top: state.prevScroll||0, behavior:'auto'})); }
+}
+function wireDetailBack(){
+  const b = document.getElementById('detail-back');
+  if(b && !b._wired){ b._wired=true; b.onclick=()=>{ try{ history.back(); }catch(e){ closeDetail(); } setTimeout(()=>{ if(state.detailSlug) closeDetail(); }, 300); }; }
+}
+function renderDetail(c, isFull){
+  const el = detailEl();
+  if(!el) return;
+  if(!c){
+    el.innerHTML = `<button class="detail__back" id="detail-back"><i class="fa-solid fa-arrow-left"></i> Назад</button><div class="detail__skeleton">Загрузка…</div>`;
+    wireDetailBack();
+    return;
+  }
+  const dObj = c.date ? parseISO(c.date) : null;
+  const datePart = dObj ? `${fmtHeaderDate(dObj)}${c.time? ' в '+c.time.slice(0,5):''}` : '';
+  const venuePart = c.place_name||c.place?.name||'';
+  const imgUrl = c.main_image || '';
+  const heroImg = imgUrl ? `<img class="detail__img" src="${esc(imgUrl)}" alt="${esc(c.title)}">` : `<div class="detail__img detail__img--placeholder"></div>`;
+  const badge = `<div class="detail__views-badge"><i class="fa-solid fa-eye"></i> ${Number(c.views_total||0).toLocaleString('ru-RU')}</div>`;
+  const heart = state.hasAccount
+    ? `<button class="detail__like${state.likedIds[c.id]?' liked':''}" data-id="${c.id}" aria-label="Лайк"><i class="fa-solid fa-fire"></i>${Number(c.likes_total||0)?`<span class="card-like-count">${c.likes_total}</span>`:''}</button>` : '';
+  const tags = (c.tags||[]).map((t,i)=>`<span class="detail-tag" data-type="${esc((t.type||'other').toLowerCase())}" data-index="${i%4}">${esc(t.name)}</span>`).join('');
+  const coords = c.place?.coordinates || '';
+  const routeHref = coords ? `https://yandex.ru/maps/?rtext=~${esc(coords)}` : '';
+  const tickets = c.tickets || '';
+  const pricePart = c.price===0 ? ' › Бесплатно' : (c.price ? ` › от ${c.price}руб.` : '');
+  const infoStr = [datePart||'Дата уточняется', venuePart||''].filter(Boolean).join(' › ') + pricePart;
+  const srcLink = c.source_link || c.link || '';
+  const bands = (c.bands||[]).filter(b=>b && b.name);
+  const bandsHTML = bands.length ? `<div class="detail__performers"><h3>Исполнители</h3><div class="detail__performers-row">${bands.map(b=>{
+    const av = b.avatar ? `<img src="${esc(b.avatar)}" alt="${esc(b.name)}" loading="lazy">` : `<span class="detail__performer-ph"><i class="fas fa-music"></i></span>`;
+    const href = b.slug ? esc(siteUrl('/artists/'+b.slug+'/')) : '#';
+    return `<a class="detail__performer" ${b.bg_color? `style="background-color:${esc(b.bg_color)}"`:''} href="${href}" target="_blank" rel="noopener"><span class="detail__performer-av">${av}</span><span class="detail__performer-info"><span class="detail__performer-name">${esc(b.name)}</span>${b.music_style? `<span class="detail__performer-style">${esc(b.music_style)}</span>`:''}</span></a>`;
+  }).join('')}</div></div>` : '';
+  const similar = (c.similar||[]).filter(s=>s.slug!==c.slug && (!s.date || s.date>=state.todayISO)).slice(0,10);
+  const others = (c.other_sessions||[]).filter(s=>s.slug && s.slug!==c.slug);
+  let othersHTML = '';
+  if(others.length){
+    const sessLink = s => `<a class="detail-session-link" href="#/event/${esc(s.slug)}/">${esc(fmtShortDate(parseISO(s.date||state.todayISO)))} ${esc((s.time||'').slice(0,5))}</a>`;
+    const sep = '<span class="detail-session-sep">·</span>';
+    if(c.other_sessions_cross_place){
+      const groups = {}, order = [];
+      others.forEach(s=>{
+        const p = s.place_name || 'Другое';
+        if(!groups[p]){ groups[p]=[]; order.push(p); }
+        groups[p].push(s);
+      });
+      othersHTML = `<div class="detail__sessions"><h3>Другие сеансы</h3>`
+        + order.map(p=>`<div class="detail-sessions-group"><div class="detail-sessions-place">${esc(p)}</div><div class="detail-sessions-times">${groups[p].map(sessLink).join(sep)}</div></div>`).join('')
+        + `</div>`;
+    } else {
+      othersHTML = `<div class="detail__sessions"><h3>Другие сеансы</h3><div class="detail-sessions-times">${others.map(sessLink).join(sep)}</div></div>`;
+    }
+  }
+  el.innerHTML = `
+    <button class="detail__back" id="detail-back"><i class="fa-solid fa-arrow-left"></i> Назад</button>
+    <div class="detail__hero">${heroImg}${badge}${heart}
+      <div class="detail__hero-overlay">
+        <h1 class="detail__title">${esc(c.title)}</h1>
+        <div class="detail__hero-info">${esc(infoStr)}</div>
+        ${tags? `<div class="detail__hero-tags">${tags}</div>`:''}
+        ${tickets? ticketBtnHTML(tickets, c.price, c.ticket_vendor, c.id, c.platform_offers):''}
+      </div>
+    </div>
+    ${platformOffersHTML(c)}
+    ${bandsHTML}
+    <div class="detail__actions">
+      ${routeHref? `<a class="pl-btn detail-route--yandex" href="${routeHref}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> Маршрут</a>`:''}
+      <button class="pl-btn pl-btn--secondary" id="detail-map-btn"><i class="fas fa-map"></i> На карте</button>
+    </div>
+    ${c.description? `<div class="detail__desc">${linkify(c.description)}</div>` : (isFull? '' : `<div class="detail__desc" style="color:#999">Загрузка описания…</div>`)}
+    ${othersHTML}
+    ${pushkinHTML(c)}
+    ${srcLink? `<div class="detail__site-link"><a href="${esc(srcLink)}" target="_blank" rel="noopener">Источник</a> · <a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`
+      : `<div class="detail__site-link"><a href="${esc(siteEventUrl(c.slug))}" target="_blank" rel="noopener">Открыть на permlive.ru</a></div>`}
+    ${similar.length? `<div class="detail__similar"><h3>Похожие концерты</h3><div class="horizontal-slider-row">${similar.map(s=>cardHTML(s,{mode:'similar'})).join('')}</div></div>`:''}
+  `;
+  wireDetailBack();
+  const mapBtn = document.getElementById('detail-map-btn');
+  if(mapBtn) mapBtn.onclick=()=>{
+    // У нас одна площадка — «На карте» просто ведёт на вкладку карты.
+    state.detailSlug = null;
+    try{ history.pushState({tab:'map'}, '', location.pathname + location.search); }catch(e){}
+    showTab('map');
+  };
+}
+
+/* --- глобальные перехватчики (порт wire() из vkminiapp_new) --- */
+
+// Пинг кликов по билетам → /api/ticket-click/
+document.addEventListener('click', function(e){
+  var a = e.target && e.target.closest ? e.target.closest('a.js-ticket-ping[data-concert-id]') : null;
+  if(!a) return;
+  try{
+    if(/permlive\.ru\/[A-Za-z0-9]{6}/.test(a.href || '')) return;
+    var body = JSON.stringify({
+      concert_id: a.dataset.concertId,
+      source: a.dataset.ticketSource || TICKET_CLICK_SOURCE,
+      url: a.href || ''
+    });
+    if(navigator.sendBeacon){
+      navigator.sendBeacon(API_BASE + '/api/ticket-click/', new Blob([body], {type:'application/json'}));
+    } else {
+      fetch(API_BASE + '/api/ticket-click/', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: body, keepalive:true
+      }).catch(function(){});
+    }
+  }catch(err){}
+}, true);
+
+// Ссылки #/event/<slug>/ и /event/<slug>/ → деталка
+function wireDetailNav(){
+  document.addEventListener('click', function(e){
+    try{
+      if(e.target && e.target.closest && e.target.closest('.card-like, .sheet-like, .detail__like')) return;
+    }catch(err){}
+    const a = e.target && e.target.closest ? e.target.closest('a[href*="/event/"]') : null;
+    if(!a) return;
+    if(a.target==='_blank') return;
+    const href = a.getAttribute('href')||'';
+    const slug = extractSlug(href);
+    if(!slug) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openDetail(slug);
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape' && state.detailSlug) closeDetail();
+  });
+  window.addEventListener('popstate', e=>{
+    if(e.state && e.state.detail){ openDetail(e.state.detail, false); return; }
+    if(state.detailSlug){ closeDetail(false); return; }
+  });
+  window.addEventListener('hashchange', ()=>{
+    const m = location.hash.match(/^#\/event\/([^\/]+)\/?$/);
+    if(m && m[1] && m[1]!==state.detailSlug) openDetail(m[1], false);
+    else if(!m && state.detailSlug) closeDetail(false);
+  });
+}
+
 /* ---------- init ---------- */
 
 (async function init() {
+  wireDetailNav();
   await Promise.all([loadVenue(), loadAfisha()]);
+  // Диплинк #/event/<slug>/ — открыть деталку (как в vkminiapp_new).
+  const m = location.hash.match(/^#\/event\/([^\/]+)\/?$/);
+  if (m && m[1]) { openDetail(m[1], false); }
   // Если токен есть — проверим права заранее, чтобы вкладка открывалась сразу.
   if (state.token) checkManager();
 })();

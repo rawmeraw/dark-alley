@@ -23,9 +23,9 @@
   <!-- Yandex Maps JS API v3 (карта площадки) -->
   <script>window.PermLiveMapSettings={apiKey:'30ae02d3-cd24-4741-849d-947b8c46c1a9'};</script>
 
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261218c">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261219a">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261218c">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219a">
 </head>
 <body>
   <header class="pl-header">
@@ -42,7 +42,7 @@
     <section id="view-afisha" class="view view--active">
       <div id="afisha-upcoming">
         <div class="horizontal-slider upcoming">
-          <h2 class="section-title"><i class="fas fa-calendar-day"></i> <span>Ближайшие концерты</span></h2>
+          <h2 class="section-title"><i class="fas fa-calendar-day"></i> <span>Ближайшие концерты</span><a class="section-count-badge" id="upcoming-badge" style="display:none"></a></h2>
           <div class="horizontal-slider-row" id="upcoming-row"></div>
           <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
           <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
@@ -50,7 +50,7 @@
       </div>
       <div id="afisha-past" style="display:none">
         <div class="horizontal-slider">
-          <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span></h2>
+          <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span><a class="section-count-badge" id="past-badge" style="display:none"></a></h2>
           <div class="horizontal-slider-row" id="past-row"></div>
           <div class="horizontal-slider-arrow left hidden"><i class="fas fa-chevron-left"></i></div>
           <div class="horizontal-slider-arrow right hidden"><i class="fas fa-chevron-right"></i></div>
@@ -61,10 +61,14 @@
         <p>Афиша пока пустая — загляните позже.</p>
       </div>
 
-      <!-- Таймлайн: предстоящие сверх слайдера (как на сайте) -->
+      <!-- Таймлайн: вся афиша (как на сайте) -->
       <div id="afisha-timeline" class="timeline-wrap" style="display:none">
         <h2 class="section-title"><i class="fas fa-list-ul"></i> <span>Вся афиша</span></h2>
         <div id="concert-container"></div>
+      </div>
+      <div id="afisha-past-timeline" class="timeline-wrap" style="display:none">
+        <h2 class="section-title"><i class="fas fa-clock-rotate-left"></i> <span>Прошедшие концерты</span></h2>
+        <div id="concert-container-past"></div>
       </div>
     </section>
 
@@ -81,6 +85,11 @@
     <!-- О ПЛОЩАДКЕ -->
     <section id="view-about" class="view">
       <div class="venue-about" id="venue-about"></div>
+    </section>
+
+    <!-- ДЕТАЛЬ СОБЫТИЯ (полная страница, как в vkminiapp_new) -->
+    <section id="view-detail" class="view">
+      <div id="detail-content"></div>
     </section>
 
     <!-- АДМИН -->
@@ -113,14 +122,6 @@
       </div>
     </section>
   </main>
-
-  <!-- Карточка события (sheet) -->
-  <div id="event-sheet-overlay" class="sheet-overlay"></div>
-  <div id="event-sheet" class="sheet" role="dialog" aria-modal="true">
-    <div class="sheet__handle"></div>
-    <button class="sheet__close" aria-label="Закрыть">&times;</button>
-    <div id="sheet-content"></div>
-  </div>
 
   <!-- Форма концерта (админ) -->
   <div id="event-form-overlay" class="sheet-overlay"></div>
@@ -164,6 +165,6 @@
 
   <script src="./assets/js/maps/map-core.js?v=20261212a" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261218c" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261218c"></script>
+  <script type="module" src="./assets/js/app.js?v=20261219a"></script>
 </body>
 </html>
