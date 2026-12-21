@@ -1140,10 +1140,15 @@ function ticketBtnHTML(tickets, price, vendor, cid, offers){
   let v = vendor || ticketVendor(tickets);
   const priced = (offers||[]).filter(o=>o && Number(o.price)>0 && o.url);
   if(priced.length){
-    const _prio = {yandex:0, tbank:1, ticketland:2, afisha:3, kassir:4};
+    const _prio = {ticketland:0, mts:1, yandex:2, tbank:3, afisha:4, kassir:5};
     const _pr = b => (_prio[b] != null ? _prio[b] : 9);
-    const ch = priced.reduce((a,o)=> (Number(o.price)<Number(a.price)
-      || (Number(o.price)===Number(a.price) && _pr(o.brand) < _pr(a.brand))) ? o : a, priced[0]);
+    // 22.12.2026: Ticketland/MTS всегда выше Т-Афиши — при наличии семьи
+    // в ценованных офферах tbank не участвует в конкурсе за кнопку
+    // (его строка в плашке цен остаётся — там честное сравнение).
+    const _fam = priced.some(o=>o.brand==='ticketland'||o.brand==='mts');
+    const _cand = _fam ? priced.filter(o=>o.brand!=='tbank') : priced;
+    const ch = _cand.reduce((a,o)=> (Number(o.price)<Number(a.price)
+      || (Number(o.price)===Number(a.price) && _pr(o.brand) < _pr(a.brand))) ? o : a, _cand[0]);
     v = ch.brand;
     tickets = ch.url;
   }
