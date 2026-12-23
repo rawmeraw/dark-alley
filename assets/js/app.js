@@ -643,9 +643,13 @@ async function renderAdmin() {
   if (state.isManager) loadAdminEvents();
 }
 
+function entityType(){ return (state.venue && state.venue.type) || 'place'; }
+
 function fmtAdminMeta(c) {
-  return [fmtDate(c.date), c.time ? String(c.time).slice(0, 5) : '', fmtPrice(c)]
-    .filter(Boolean).join(' · ');
+  const parts = [fmtDate(c.date), c.time ? String(c.time).slice(0, 5) : '', fmtPrice(c)];
+  // У band/label-витрин город не выводится из площадки — показываем явно.
+  if (entityType() !== 'place' && c.city_name) parts.push(c.city_name);
+  return parts.filter(Boolean).join(' · ');
 }
 
 /* Список концертов в админке: infinite scroll по 15 штук,
@@ -757,10 +761,49 @@ async function deleteEvent(id) {
 /* --- форма концерта --- */
 
 let formEvents = [];
+let citiesCache = null;
+
+// Справочник городов — общий /api/cities/ сайта (slug+name), кешируем.
+async function ensureCities() {
+  if (citiesCache) return citiesCache;
+  citiesCache = [];
+  try {
+    const resp = await fetch(API_BASE + '/api/cities/');
+    const data = resp.ok ? await resp.json() : {};
+    citiesCache = (data.cities || []).map(c => ({
+      slug: c.slug, name: c.full_name || c.name || c.slug,
+    }));
+  } catch (e) { /* без городов форма просто не покажет селект */ }
+  return citiesCache;
+}
 
 // Форма концерта — отдельная страница (#view-eventform), как просили.
-function openEventForm(id) {
+async function openEventForm(id) {
   const c = id ? formEvents.find(e => e.id === id) : null;
+  const vtype = entityType();
+  // У band/label концерты могут быть в разных городах — даём выбор.
+  // У place город подставляется из площадки, поле не нужно.
+  let cityField = '';
+  if (vtype !== 'place') {
+    const cities = await ensureCities();
+    const opts = cities.map(ct =>
+      `<option value="${esc(ct.slug)}" ${ct.slug === (c?.city_slug || '') ? 'selected' : ''}>${esc(ct.name)}</option>`
+    ).join('');
+    cityField = `<label>Город<select name="city"><option value="">— не указан —</option>${opts}</select></label>`;
+  }
+  // Концерт лейбла виден в афише, только если у него есть исполнитель
+  // из лейбла — даём выбрать группы (state.venue.bands из info-payload).
+  let bandField = '';
+  if (vtype === 'label') {
+    const bands = (state.venue && state.venue.bands) || [];
+    if (bands.length) {
+      const sel = new Set(c?.band_ids || []);
+      bandField = `<fieldset class="venue-form-fieldset"><legend>Исполнители</legend>` +
+        bands.map(b =>
+          `<label class="venue-form-check"><input type="checkbox" name="band_id" value="${b.id}" ${sel.has(b.id) ? 'checked' : ''}> ${esc(b.name)}</label>`
+        ).join('') + `</fieldset>`;
+    }
+  }
   $('#event-form-page').innerHTML = `
     <h2 class="section-title"><span>${c ? 'Редактировать концерт' : 'Новый концерт'}</span></h2>
     <form id="event-form" class="venue-form">
@@ -773,6 +816,8 @@ function openEventForm(id) {
         <label>Цена, ₽<input type="number" name="price" min="0" max="65535" value="${c?.price ?? ''}"></label>
         <label>Цена до, ₽<input type="number" name="price_max" min="0" max="65535" value="${c?.price_max ?? ''}"></label>
       </div>
+      ${cityField}
+      ${bandField}
       <label>Описание<textarea name="description">${esc(c?.description || '')}</textarea></label>
       <label>Картинка (URL)<input type="text" name="image" value="${esc(c?.image_raw || '')}" placeholder="https://…"></label>
       <label>Ссылка на билеты<input type="text" name="tickets" value="${esc(c?.tickets_raw || '')}" placeholder="https://…"></label>
@@ -802,6 +847,11 @@ async function submitEventForm(ev, id) {
     is_published: f.get('is_published') === 'on',
     is_cancelled: f.get('is_cancelled') === 'on',
   };
+  const vtype = entityType();
+  if (vtype !== 'place') body.city = f.get('city') || '';
+  if (vtype === 'label') {
+    body.band_ids = f.getAll('band_id').map(Number).filter(n => n > 0);
+  }
   const resp = await api(
     `/app/${ENTITY_SLUG}/manage/events/${id ? id + '/' : ''}`,
     { method: id ? 'PATCH' : 'POST', body });
@@ -1097,6 +1147,8 @@ function normalizeApiConcert(c){
     session_count: Number(c.session_count||0),
     session_places_count: Number(c.session_places_count||0),
     session_cross_place: !!c.session_cross_place,
+    city_id: c.city_id ?? null, city_slug: c.city_slug || '', city_name: c.city_name || '',
+    band_ids: Array.isArray(c.band_ids) ? c.band_ids : [],
     other_sessions: (Array.isArray(c.other_sessions)? c.other_sessions : []).map(s=>({
       slug: s.slug||'', date: (s.date||'').slice(0,10), time: (s.time||'').slice(0,5),
       place_name: s.place_name||''
@@ -1135,7 +1187,9 @@ function normalizeApiConcertLight(c){
       : [...new Set(offers.map(o=>o && o.brand).filter(Boolean))],
     session_count: Number(c.session_count||0),
     session_places_count: Number(c.session_places_count||0),
-    session_cross_place: !!c.session_cross_place
+    session_cross_place: !!c.session_cross_place,
+    city_id: c.city_id ?? null, city_slug: c.city_slug || '', city_name: c.city_name || '',
+    band_ids: Array.isArray(c.band_ids) ? c.band_ids : []
   };
 }
 
@@ -1258,6 +1312,12 @@ function cardHTML(c, opts={}){
     }
   }
   const venue = esc(c.place_name||c.place?.name||'');
+  // У не-площадочных сущностей (исполнитель/лейбл) концерты идут по
+  // разным площадкам и городам — показываем место и город в мета-строке.
+  const venueType = (state.venue && state.venue.type) || 'place';
+  const venueLine = venueType !== 'place'
+    ? [c.place_name || c.place?.name || '', c.city_name || ''].filter(Boolean).join(' · ')
+    : '';
   const bg = c.bg_color || hashColor(c.slug||venue||String(c.id));
   const imgUrl = c.main_image ? optimizeMiniImage(c.main_image) : '';
   const img = imgUrl? `<img class="card-img" src="${esc(imgUrl)}" alt="${esc(c.title)}" loading="lazy" decoding="async">` : `<div class="card-img-placeholder"></div>`;
@@ -1281,7 +1341,7 @@ function cardHTML(c, opts={}){
     <div class="card-img-wrapper">${img}${rank}${ratingBadge}${badges}${heart}${offerChips}${buyChip}</div>
     <div class="card-info">
       <h3 class="card-title">${esc(c.title)}</h3>
-      <div class="card-meta">${esc(dateText)}${sessionMetaText(c)}${priceTag? ' · '+priceTag:''}</div>
+      <div class="card-meta">${venueLine ? esc(venueLine) + ' — ' : ''}${esc(dateText)}${sessionMetaText(c)}${priceTag? ' · '+priceTag:''}</div>
       <div class="card-footer"><div class="card-tags">${tagHtml}</div></div>
     </div>
   </a>`;
