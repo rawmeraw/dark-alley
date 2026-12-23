@@ -1,7 +1,9 @@
 /* Универсальное мини-приложение Permlive (VK Mini App).
    Данные — api/v1/app/<entity>/ на permlive.ru. Сущность (площадка,
    исполнитель или лейбл) выбирается на старте и хранится в
-   localStorage; переопределяется параметром ?entity=<slug>.
+   localStorage; переопределяется параметром ?entity=<slug>, а при
+   запуске из сообщества VK дефолт берётся из «Публик по умолчанию»
+   (api/v1/app/by_group/).
    Вкладки: Афиша (слайдеры ближайших/прошедших), Таймлайн,
    Информация, Управление (CRUD концертов для менеджера сущности). */
 
@@ -14,15 +16,16 @@ const API = new URLSearchParams(location.search).get('api') || 'https://permlive
 // Деталка/офферы — легаси site API (как в vkminiapp_new), не v1.
 const API_BASE = API.replace(/\/api\/v1\/?$/, '');
 const TICKET_CLICK_SOURCE = 'vkapp';
-// Сущность приложения: ?entity=<slug> > localStorage > 'dark_alley'.
+// Сущность приложения: ?entity=<slug> > публика запуска (by_group) >
+// localStorage > 'dark_alley'.
 // 'dark_alley' — исторический дефолт (первой была Тёмная Аллея);
 // пикер сущностей показывается, пока выбор не сделан.
 const ENTITY_KEY = 'pl_app_entity';
 const _urlParams = new URLSearchParams(location.search);
 const _urlEntity = (_urlParams.get('entity') || _urlParams.get('e') || '').trim();
 if (_urlEntity) { try { localStorage.setItem(ENTITY_KEY, _urlEntity); } catch (e) {} }
-const ENTITY_SLUG = _urlEntity || (localStorage.getItem(ENTITY_KEY) || '') || 'dark_alley';
-const ENTITY_CHOSEN = !!(_urlEntity || localStorage.getItem(ENTITY_KEY));
+let ENTITY_SLUG = _urlEntity || (localStorage.getItem(ENTITY_KEY) || '') || 'dark_alley';
+let ENTITY_CHOSEN = !!(_urlEntity || localStorage.getItem(ENTITY_KEY));
 const VENUE_NAME = 'Афиша';
 const TOKEN_KEY = 'dark_alley_token';
 const USERNAME_KEY = 'dark_alley_username';
@@ -1961,6 +1964,54 @@ document.addEventListener('click', function(e){
   toggleLike(b.dataset.id, b);
 }, true);
 
+/* ---------- запуск из сообщества: витрина по умолчанию ---------- */
+
+// VK добавляет id сообщества к параметрам запуска при открытии из
+// меню/раздела/шортката паблика (иногда в search, иногда после #) —
+// собираем из обоих, имена встречаются разные.
+function launchGroup() {
+  const names = ['group_id', 'gid', 'club_id', 'from_group'];
+  const qs = [
+    location.search.slice(1),
+    (location.hash.split('?')[1] || ''),
+  ];
+  for (const q of qs) {
+    const sp = new URLSearchParams(q);
+    for (const n of names) {
+      const v = (sp.get(n) || '').trim();
+      if (v) return v;
+    }
+  }
+  return '';
+}
+
+// Дефолт публики сильнее прошлого выбора в localStorage (пользователь
+// открыл приложение из конкретного паблика — показываем его витрину),
+// но явный ?entity= и принудительный ?choose=1 перебивают. В
+// localStorage не пишем: извне публикации должен остаться прежний выбор.
+async function applyGroupDefault() {
+  if (_urlEntity || _urlParams.get('choose')) return;
+  const group = launchGroup();
+  if (!group) return;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const resp = await fetch(
+      `${API}/app/by_group/?group=${encodeURIComponent(group)}`,
+      { headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
+    if (!resp.ok) return; // бэкенд без ручки или публика не настроена
+    const data = await resp.json().catch(() => null);
+    if (data && data.slug) {
+      ENTITY_SLUG = data.slug;
+      ENTITY_CHOSEN = true;
+    }
+  } catch (e) {
+    /* тишина: нет связи — работаем по localStorage/пикеру */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* ---------- выбор сущности (площадка / исполнитель / лейбл) ---------- */
 
 const ENTITY_TYPE_LABELS = { place: 'Площадки', band: 'Исполнители', label: 'Лейблы' };
@@ -2008,6 +2059,8 @@ async function showEntityPicker() {
   wireDetailNav();
   // Ник из кэша — сразу, не дожидаясь checkManager (он может висеть).
   updateHeaderAuth();
+  // Дефолт из публики запуска (пока не выбрано вручную через ?entity=).
+  await applyGroupDefault();
   // Пикер сущности: первый запуск без выбора или принудительно ?choose=1.
   if (!ENTITY_CHOSEN || _urlParams.get('choose')) {
     await showEntityPicker();
