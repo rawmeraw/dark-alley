@@ -1,7 +1,9 @@
-/* Мини-приложение «Рок-клуб Тёмная Аллея» (VK Mini App).
-   Данные — api/v1/venue/dark_alley/ на permlive.ru.
-   Вкладки: Афиша (слайдеры ближайших/прошедших), Карта, О клубе,
-   Управление (CRUD концертов для менеджера площадки). */
+/* Универсальное мини-приложение Permlive (VK Mini App).
+   Данные — api/v1/app/<entity>/ на permlive.ru. Сущность (площадка,
+   исполнитель или лейбл) выбирается на старте и хранится в
+   localStorage; переопределяется параметром ?entity=<slug>.
+   Вкладки: Афиша (слайдеры ближайших/прошедших), Таймлайн,
+   Информация, Управление (CRUD концертов для менеджера сущности). */
 
 const bridge = window.vkBridge;
 try { bridge && bridge.send('VKWebAppInit'); } catch (e) {}
@@ -12,8 +14,16 @@ const API = new URLSearchParams(location.search).get('api') || 'https://permlive
 // Деталка/офферы — легаси site API (как в vkminiapp_new), не v1.
 const API_BASE = API.replace(/\/api\/v1\/?$/, '');
 const TICKET_CLICK_SOURCE = 'vkapp';
-const PLACE_SLUG = 'dark_alley';
-const VENUE_NAME = 'Тёмная Аллея';
+// Сущность приложения: ?entity=<slug> > localStorage > 'dark_alley'.
+// 'dark_alley' — исторический дефолт (первой была Тёмная Аллея);
+// пикер сущностей показывается, пока выбор не сделан.
+const ENTITY_KEY = 'pl_app_entity';
+const _urlParams = new URLSearchParams(location.search);
+const _urlEntity = (_urlParams.get('entity') || _urlParams.get('e') || '').trim();
+if (_urlEntity) { try { localStorage.setItem(ENTITY_KEY, _urlEntity); } catch (e) {} }
+const ENTITY_SLUG = _urlEntity || (localStorage.getItem(ENTITY_KEY) || '') || 'dark_alley';
+const ENTITY_CHOSEN = !!(_urlEntity || localStorage.getItem(ENTITY_KEY));
+const VENUE_NAME = 'Афиша';
 const TOKEN_KEY = 'dark_alley_token';
 const USERNAME_KEY = 'dark_alley_username';
 // Как на сайте и в vkminiapp_new: слайдер — не больше 10 карточек,
@@ -212,7 +222,7 @@ function applyTheme(t) {
 async function setTheme(t) {
   applyTheme(t);
   if (!state.isManager) return;
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/place/`, {
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/entity/`, {
     method: 'PATCH', body: { miniapp_theme: t },
   });
   if (resp.ok) clearDataCache();
@@ -345,8 +355,8 @@ function clearDataCache() {
 
 async function loadAfisha() {
   const [up, past] = await Promise.all([
-    apiCached(`/venue/${PLACE_SLUG}/events/?scope=upcoming&limit=100`),
-    apiCached(`/venue/${PLACE_SLUG}/events/?scope=past&limit=100`),
+    apiCached(`/app/${ENTITY_SLUG}/events/?scope=upcoming&limit=100`),
+    apiCached(`/app/${ENTITY_SLUG}/events/?scope=past&limit=100`),
   ]);
   // Нормализуем в формат карточек vkminiapp_new (slug, main_image, offers…)
   state.upcoming = (up.ok ? (up.data.results || []) : []).map(normalizeApiConcertLight);
@@ -492,7 +502,7 @@ function renderAbout() {
     <div class="venue-about__head">${avatar}
       <div>
         <h1 class="venue-about__name">${esc(v.name)}</h1>
-        <div class="venue-about__addr">${esc(v.address || 'Пермь')}</div>
+        <div class="venue-about__addr">${esc(v.address || '')}</div>
       </div>
     </div>
     <div class="venue-about__actions">
@@ -511,15 +521,33 @@ function initVenueMap() {
 }
 
 async function loadVenue() {
-  const resp = await apiCached(`/venue/${PLACE_SLUG}/`);
+  const resp = await apiCached(`/app/${ENTITY_SLUG}/`);
   if (resp.ok && resp.data) {
     state.venue = resp.data;
-    // Тема — серверная (Place.miniapp_theme), единая для всех пользователей;
-    // localStorage — только кэш для мгновенной первой отрисовки.
+    // Тема — серверная (miniapp_theme у place), единая для всех
+    // пользователей; localStorage — только кэш для первой отрисовки.
     if (resp.data.miniapp_theme) applyTheme(resp.data.miniapp_theme);
     const clean = s => String(s || '').replace(/[«»"]/g, '').trim();
     document.title = `${clean(resp.data.name) || VENUE_NAME} — афиша — VK Mini App`;
     applyVenueTitle();
+    // Логотип сущности в шапке (у place может не быть avatar — тогда
+    // остаётся дефолтная картинка Тёмной Аллеи).
+    if (resp.data.avatar) {
+      const logo = $('.pl-logo__img');
+      if (logo) { logo.src = resp.data.avatar; logo.alt = resp.data.name || ''; }
+    }
+    // Карта имеет смысл только у площадки: у исполнителя/лейбла
+    // координат нет — прячем блок целиком.
+    const mapWrap = $('#afisha-map');
+    if (mapWrap) mapWrap.style.display = (resp.data.type === 'place') ? '' : 'none';
+    // Кнопка «Площадка» в админке — по типу сущности.
+    const editBtn = $('#btn-edit-place');
+    if (editBtn) {
+      const typeLabels = { place: 'Площадка', band: 'Исполнитель', label: 'Лейбл' };
+      const label = typeLabels[resp.data.type] || 'Сущность';
+      const icon = editBtn.querySelector('i');
+      editBtn.innerHTML = `${icon ? icon.outerHTML : '<i class="fas fa-place-of-worship"></i>'} ${label}`;
+    }
   }
   renderAbout();
   initVenueMap();
@@ -553,7 +581,7 @@ function adminToken() { return state.token; }
 
 async function checkManager() {
   if (!state.token) { state.isManager = false; updateHeaderAuth(); return false; }
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/events/`);
   state.isManager = resp.ok;
   // Ник не стираем при 403: сайт-логин валиден, просто нет прав на
   // управление — в шапке пусть остаётся имя. Чистим только при 401
@@ -694,7 +722,7 @@ function onAdminScroll() {
 
 async function loadAdminEvents() {
   const box = $('#admin-events');
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/events/`);
   if (!resp.ok) { box.innerHTML = '<div class="venue-empty"><p>Не удалось загрузить список.</p></div>'; return; }
   const events = resp.data.results || [];
   formEvents = events;
@@ -716,7 +744,7 @@ async function loadAdminEvents() {
 
 async function deleteEvent(id) {
   if (!confirm('Удалить концерт? Действие необратимо.')) return;
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/${id}/`, { method: 'DELETE' });
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/events/${id}/`, { method: 'DELETE' });
   if (resp.ok) {
     toast(resp.data?.unpublished ? 'Скрыт с публикации' : 'Концерт удалён');
     clearDataCache();
@@ -775,7 +803,7 @@ async function submitEventForm(ev, id) {
     is_cancelled: f.get('is_cancelled') === 'on',
   };
   const resp = await api(
-    `/venue/${PLACE_SLUG}/manage/events/${id ? id + '/' : ''}`,
+    `/app/${ENTITY_SLUG}/manage/events/${id ? id + '/' : ''}`,
     { method: id ? 'PATCH' : 'POST', body });
   const errEl = $('#event-form-error');
   if (!resp.ok) {
@@ -794,18 +822,32 @@ async function submitEventForm(ev, id) {
 
 function openPlaceForm() {
   const v = state.venue || {};
-  const overlay = $('#place-form-overlay'), sheet = $('#place-form-sheet');
-  $('#place-form-content').innerHTML = `
-    <h3 class="venue-sheet-title">Информация о площадке</h3>
-    <form id="place-form" class="venue-form">
-      <label>Название<input type="text" name="name_display" value="${esc(v.name || '')}" disabled></label>
+  const type = v.type || 'place';
+  // Поля зависят от типа сущности: у площадки — адрес/координаты,
+  // у исполнителя и лейбла — только описание и ссылки.
+  const isPlace = type === 'place';
+  const isLabel = type === 'label';
+  const fields = isPlace ? `
       <label>Краткое название (для шапки)<input type="text" name="short_name" maxlength="30" value="${esc(v.short_name || '')}"></label>
       <label>Адрес<input type="text" name="address" value="${esc(v.address || '')}"></label>
       <label>Телефон<input type="text" name="phone" value="${esc(v.phone || '')}"></label>
       <label>Ссылка (VK/сайт)<input type="text" name="link" value="${esc(v.link || '')}"></label>
       <label>Аватар (URL)<input type="text" name="avatar" value="${esc(v.avatar || '')}"></label>
       <label>Координаты<input type="text" name="coordinates" value="${esc(v.lat != null ? v.lat + ', ' + v.lng : '')}" placeholder="58.011485, 56.181168"></label>
-      <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>
+      <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>`
+    : isLabel ? `
+      <label>Сайт лейбла<input type="text" name="website" value="${esc(v.link || '')}"></label>
+      <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>`
+    : `
+      <label>Ссылка (VK/сайт)<input type="text" name="link" value="${esc(v.link || '')}"></label>
+      <label>Аватар (URL)<input type="text" name="avatar" value="${esc(v.avatar || '')}"></label>
+      <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>`;
+  const overlay = $('#place-form-overlay'), sheet = $('#place-form-sheet');
+  $('#place-form-content').innerHTML = `
+    <h3 class="venue-sheet-title">Информация</h3>
+    <form id="place-form" class="venue-form">
+      <label>Название<input type="text" name="name_display" value="${esc(v.name || '')}" disabled></label>
+      ${fields}
       <p class="venue-form-error" id="place-form-error" style="display:none"></p>
       <button type="submit" class="pl-btn">Сохранить</button>
     </form>`;
@@ -817,7 +859,8 @@ function openPlaceForm() {
 async function submitPlaceForm(ev) {
   ev.preventDefault();
   const f = new FormData(ev.target);
-  const body = {
+  const type = (state.venue && state.venue.type) || 'place';
+  const body = type === 'place' ? {
     address: f.get('address'),
     phone: f.get('phone'),
     link: f.get('link'),
@@ -825,8 +868,15 @@ async function submitPlaceForm(ev) {
     short_name: f.get('short_name'),
     coordinates: f.get('coordinates'),
     description: f.get('description'),
+  } : type === 'label' ? {
+    website: f.get('website'),
+    description: f.get('description'),
+  } : {
+    link: f.get('link'),
+    avatar: f.get('avatar'),
+    description: f.get('description'),
   };
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/place/`, { method: 'PATCH', body });
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/entity/`, { method: 'PATCH', body });
   const errEl = $('#place-form-error');
   if (!resp.ok) {
     const fields = resp.data?.fields || {};
@@ -851,7 +901,7 @@ $('#place-form-overlay')?.addEventListener('click', closeFormSheets);
 $('#btn-eventform-back')?.addEventListener('click', () => showTab('login'));
 
 $('#btn-add-event')?.addEventListener('click', async () => {
-  const resp = await api(`/venue/${PLACE_SLUG}/manage/events/`);
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/events/`);
   formEvents = resp.ok ? (resp.data.results || []) : [];
   openEventForm(null);
 });
@@ -1851,6 +1901,45 @@ document.addEventListener('click', function(e){
   toggleLike(b.dataset.id, b);
 }, true);
 
+/* ---------- выбор сущности (площадка / исполнитель / лейбл) ---------- */
+
+const ENTITY_TYPE_LABELS = { place: 'Площадки', band: 'Исполнители', label: 'Лейблы' };
+
+async function showEntityPicker() {
+  const box = $('#entity-picker');
+  if (!box) return;
+  PillsLoader.show();
+  const resp = await api('/app/catalog/');
+  PillsLoader.hide();
+  const items = (resp.ok && resp.data && resp.data.results) || [];
+  if (!items.length) {
+    box.innerHTML = '<h2 class="section-title"><span>Что показываем?</span></h2>' +
+      '<p class="venue-hint">Пока нет доступных площадок, исполнителей и лейблов.</p>';
+  } else {
+    const order = ['place', 'band', 'label'];
+    box.innerHTML = '<h2 class="section-title"><span>Что показываем?</span></h2>' +
+      '<p class="venue-hint">Выберите площадку, исполнителя или лейбл — приложение покажет его афишу.</p>' +
+      order.map(t => {
+        const list = items.filter(i => i.type === t);
+        if (!list.length) return '';
+        return `<h3 class="entity-picker__type">${esc(ENTITY_TYPE_LABELS[t] || t)}</h3>` +
+          list.map(i => `<button type="button" class="entity-picker__item" data-slug="${esc(i.slug)}">
+            ${i.avatar ? `<img class="entity-picker__img" src="${esc(i.avatar)}" alt="" loading="lazy">` : '<i class="fa-solid fa-music entity-picker__ph"></i>'}
+            <span class="entity-picker__name">${esc(i.name)}</span>
+            <i class="fa-solid fa-chevron-right entity-picker__go"></i>
+          </button>`).join('');
+      }).join('');
+    box.querySelectorAll('.entity-picker__item').forEach(b =>
+      b.addEventListener('click', () => {
+        try { localStorage.setItem(ENTITY_KEY, b.dataset.slug); } catch (e) {}
+        location.reload();
+      }));
+  }
+  $$('.view').forEach(v => v.classList.remove('view--active'));
+  const view = $('#view-picker');
+  if (view) view.classList.add('view--active');
+}
+
 /* ---------- init ---------- */
 
 (async function init() {
@@ -1859,6 +1948,11 @@ document.addEventListener('click', function(e){
   wireDetailNav();
   // Ник из кэша — сразу, не дожидаясь checkManager (он может висеть).
   updateHeaderAuth();
+  // Пикер сущности: первый запуск без выбора или принудительно ?choose=1.
+  if (!ENTITY_CHOSEN || _urlParams.get('choose')) {
+    await showEntityPicker();
+    if (!ENTITY_CHOSEN) return;
+  }
   await Promise.all([loadVenue(), loadAfisha()]);
   // VK-инициализацию не ждём: вне клиента VK bridge.send может висеть,
   // и тогда checkManager ниже никогда не выполнится.

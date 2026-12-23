@@ -25,7 +25,7 @@
 
   <link rel="stylesheet" href="./assets/css/style.css?v=20261219m">
   <link rel="stylesheet" href="./assets/css/maps.css?v=20261215map">
-  <link rel="stylesheet" href="./assets/css/venue.css?v=20261219n">
+  <link rel="stylesheet" href="./assets/css/venue.css?v=20261223picker">
 </head>
 <body>
   <header class="pl-header">
@@ -94,11 +94,16 @@
       <div class="venue-about" id="venue-about"></div>
     </section>
 
+    <!-- ВЫБОР СУЩНОСТИ (первый запуск или ?choose=1) -->
+    <section id="view-picker" class="view">
+      <div class="venue-about" id="entity-picker"></div>
+    </section>
+
     <!-- ВОЙТИ / УПРАВЛЕНИЕ -->
     <section id="view-login" class="view">
       <div id="admin-login" class="venue-admin-login" style="display:none">
         <h2 class="section-title"><span>Вход для владельца паблика</span></h2>
-        <p class="venue-hint">Управление концертами «Тёмной Аллеи». Войдите аккаунтом, привязанным к площадке.</p>
+        <p class="venue-hint">Управление концертами. Войдите аккаунтом, привязанным к этой сущности.</p>
         <form id="admin-login-form" class="venue-form">
           <label>Логин или email<input type="text" name="username" required autocomplete="username"></label>
           <label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
@@ -126,13 +131,13 @@
           <button type="button" id="btn-edit-place" class="pl-btn pl-btn--light"><i class="fas fa-place-of-worship"></i> Площадка</button>
         </div>
         <div class="venue-admin-head">
-          <h2 class="section-title"><span>Концерты площадки</span></h2>
+          <h2 class="section-title"><span>Концерты</span></h2>
         </div>
         <div id="admin-events"></div>
         <button type="button" id="btn-admin-logout" class="pl-btn pl-btn--ghost venue-admin-logout"><i class="fas fa-right-from-bracket"></i> Выйти</button>
       </div>
       <div id="admin-denied" class="venue-empty" style="display:none">
-        <p>Этот аккаунт не привязан к «Тёмной Аллее».<br>Попросите администратора назначить доступ.</p>
+        <p>Этот аккаунт не привязан к текущей сущности.<br>Попросите администратора назначить доступ.</p>
         <button type="button" id="btn-admin-logout2" class="pl-btn pl-btn--light">Выйти</button>
       </div>
     </section>
@@ -186,6 +191,6 @@
 
   <script src="./assets/js/maps/map-core.js?v=20261219l" defer></script>
   <script src="./assets/js/maps/venue-map.js?v=20261219l" defer></script>
-  <script type="module" src="./assets/js/app.js?v=20261222btn"></script>
+  <script type="module" src="./assets/js/app.js?v=20261223app"></script>
 </body>
 </html>

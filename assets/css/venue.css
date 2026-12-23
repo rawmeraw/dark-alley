@@ -372,3 +372,20 @@ button.pl-btn{font-family:inherit;font-size:inherit}
 }
 .venue-hero:hover .venue-hero__cta{background:rgba(255,255,255,.24)}
 .venue-hero:active{transform:scale(.99)}
+
+/* ---------- выбор сущности приложения (пикер) ---------- */
+.entity-picker__type{
+  font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--pl-muted,#888);margin:18px 0 8px;
+}
+.entity-picker__item{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:10px 12px;margin:6px 0;border:1px solid var(--pl-border,#e5e5e5);
+  border-radius:14px;background:var(--pl-card,#fff);cursor:pointer;
+  font:inherit;color:inherit;
+}
+.entity-picker__item:hover{border-color:var(--pl-red,#e14425)}
+.entity-picker__img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+.entity-picker__ph{font-size:22px;color:var(--pl-muted,#999);width:44px;text-align:center;flex:none}
+.entity-picker__name{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entity-picker__go{color:var(--pl-muted,#bbb);flex:none}
