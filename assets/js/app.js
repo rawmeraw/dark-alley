@@ -554,6 +554,7 @@ async function loadVenue() {
   }
   renderAbout();
   initVenueMap();
+  return resp;
 }
 
 /* Название в шапке: полное (name) или краткое (short_name) — выбор
@@ -2051,6 +2052,39 @@ async function showEntityPicker() {
   if (view) view.classList.add('view--active');
 }
 
+/* ---------- недоступная витрина (несуществующий/неоплаченный слаг) ---------- */
+
+// Слаг задаётся в адресе приложения (?entity=<slug> — слаг из админки
+// «Мини-приложения»), выбор в пикере таким пользователям не показываем:
+// либо витрина сразу открылась, либо вот этот экран (404 — слага нет
+// в базе, 403 — выключено или не оплачено).
+function showEntityError(status) {
+  const box = $('#entity-picker');
+  if (!box) return;
+  const msg = status === 404
+    ? 'Витрина с таким адресом не найдена — проверьте ссылку приложения (?entity=&lt;slug&gt;).'
+    : status === 403
+      ? 'Эта витрина выключена или закончилась оплата приложения.'
+      : 'Не удалось открыть витрину — проверьте соединение и попробуйте ещё раз.';
+  box.innerHTML =
+    '<h2 class="section-title"><span>' + (status === 403 ? 'Недоступно' : 'Не найдено') + '</span></h2>' +
+    '<p class="venue-hint">' + msg + '</p>' +
+    '<p><button type="button" class="pl-btn" id="err-choose">Выбрать другую витрину</button></p>';
+  const btn = $('#err-choose');
+  if (btn) btn.addEventListener('click', () => {
+    try { localStorage.removeItem(ENTITY_KEY); } catch (e) {}
+    location.href = location.origin + location.pathname + '?choose=1';
+  });
+  // Навигация по пустым вкладкам на ошибке только мешает.
+  const bar = $('.pl-tabbar');
+  if (bar) bar.style.display = 'none';
+  const nav = $('#header-nav');
+  if (nav) nav.style.display = 'none';
+  $$('.view').forEach(v => v.classList.remove('view--active'));
+  const view = $('#view-picker');
+  if (view) view.classList.add('view--active');
+}
+
 /* ---------- init ---------- */
 
 (async function init() {
@@ -2066,7 +2100,15 @@ async function showEntityPicker() {
     await showEntityPicker();
     if (!ENTITY_CHOSEN) return;
   }
-  await Promise.all([loadVenue(), loadAfisha()]);
+  const venueResp = await loadVenue();
+  // Явный слаг, которого нет в базе (404) или который неоплачен/выключен
+  // (403) — не пустая страница, а понятный экран ошибки.
+  if (venueResp && !venueResp.ok && (venueResp.status === 404 ||
+      venueResp.status === 403 || venueResp.status === 0)) {
+    showEntityError(venueResp.status);
+    return;
+  }
+  await loadAfisha();
   // VK-инициализацию не ждём: вне клиента VK bridge.send может висеть,
   // и тогда checkManager ниже никогда не выполнится.
   initVkAccount();
