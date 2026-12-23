@@ -22,7 +22,14 @@ const TICKET_CLICK_SOURCE = 'vkapp';
 // пикер сущностей показывается, пока выбор не сделан.
 const ENTITY_KEY = 'pl_app_entity';
 const _urlParams = new URLSearchParams(location.search);
-const _urlEntity = (_urlParams.get('entity') || _urlParams.get('e') || '').trim();
+// ВК-диплинки переносят хэш ссылки в iframe (vk.com/appXXXX#entity=slug),
+// в вебе привычнее ?entity=. Роуты приложения начинаются с '#/' — их не
+// трогаем, за слагом смотрим только в «параметрный» хэш и в search.
+const _hashParams = new URLSearchParams(
+  location.hash.startsWith('#') && !location.hash.startsWith('#/')
+    ? location.hash.slice(1) : (location.hash.split('?')[1] || ''));
+const _urlEntity = (_urlParams.get('entity') || _hashParams.get('entity')
+  || _urlParams.get('e') || _hashParams.get('e') || '').trim();
 if (_urlEntity) { try { localStorage.setItem(ENTITY_KEY, _urlEntity); } catch (e) {} }
 let ENTITY_SLUG = _urlEntity || (localStorage.getItem(ENTITY_KEY) || '') || 'dark_alley';
 let ENTITY_CHOSEN = !!(_urlEntity || localStorage.getItem(ENTITY_KEY));
@@ -781,6 +788,62 @@ async function ensureCities() {
   return citiesCache;
 }
 
+// Площадки по городу — селект «Заведение» в форме band/label.
+const placesByCity = {};
+async function ensurePlaces(citySlug) {
+  if (!citySlug) return [];
+  if (placesByCity[citySlug]) return placesByCity[citySlug];
+  let list = [];
+  try {
+    const r = await fetch(API_BASE + '/api/v1/places?city=' +
+      encodeURIComponent(citySlug) + '&limit=200');
+    const data = r.ok ? await r.json() : {};
+    list = data.results || [];
+  } catch (e) { /* без заведений селект останется пустым */ }
+  placesByCity[citySlug] = list;
+  return list;
+}
+
+// «Заполнить из источника»: бэкенд (homepage/vk_source.py) тянет пост
+// или встречу VK и возвращает поля формы; пустое не перезаписываем,
+// описание доезжает с VK-разметкой [club1|..] — сайт отрендерит её сам.
+async function parseSourceIntoForm() {
+  const input = $('#event-form [name="source_url"]');
+  const btn = $('#btn-parse-source');
+  const note = $('#parse-note');
+  const url = (input?.value || '').trim();
+  if (!url) { input?.focus(); return; }
+  btn.disabled = true;
+  btn.textContent = 'Разбираем…';
+  const resp = await api(`/app/${ENTITY_SLUG}/manage/parse/`,
+    { method: 'POST', body: { url } });
+  btn.disabled = false;
+  btn.textContent = 'Заполнить из источника';
+  if (!resp.ok) {
+    note.style.display = '';
+    note.textContent = (resp.data && (resp.data.detail || resp.data.error))
+      || 'Не удалось разобрать ссылку — заполните поля сами.';
+    return;
+  }
+  const d = resp.data || {};
+  note.style.display = '';
+  note.textContent = 'Подставлено из источника — проверьте поля.';
+  const set = (name, val) => {
+    if (val === null || val === undefined || val === '') return;
+    const el = document.querySelector(`#event-form [name="${name}"]`);
+    if (el && !el.value) el.value = val;
+  };
+  set('title', d.title);
+  set('date', d.date);
+  set('time', d.time);
+  set('price', d.price);
+  set('price_max', d.price_max);
+  set('description', d.description);
+  set('image', d.image);
+  set('tickets', d.tickets);
+  set('link', d.source);
+}
+
 // Форма концерта — отдельная страница (#view-eventform), как просили.
 async function openEventForm(id) {
   const c = id ? formEvents.find(e => e.id === id) : null;
@@ -790,10 +853,19 @@ async function openEventForm(id) {
   let cityField = '';
   if (vtype !== 'place') {
     const cities = await ensureCities();
+    // Новый концерт группы/лейбла — город по умолчанию из карточки сущности.
+    const cur = (c && c.city_slug) || (!c && state.venue && state.venue.city_slug) || '';
     const opts = cities.map(ct =>
-      `<option value="${esc(ct.slug)}" ${ct.slug === (c?.city_slug || '') ? 'selected' : ''}>${esc(ct.name)}</option>`
+      `<option value="${esc(ct.slug)}" ${ct.slug === cur ? 'selected' : ''}>${esc(ct.name)}</option>`
     ).join('');
     cityField = `<label>Город<select name="city"><option value="">— не указан —</option>${opts}</select></label>`;
+  }
+  // Заведение — только для band/label: у place-витрины оно уже известно
+  // из сущности. Список подгружается по выбранному городу.
+  let placeField = '';
+  if (vtype !== 'place') {
+    placeField = '<label>Заведение<select name="place" id="event-place">' +
+      '<option value="">— не указано —</option></select></label>';
   }
   // Концерт лейбла виден в афише, только если у него есть исполнитель
   // из лейбла — даём выбрать группы (state.venue.bands из info-payload).
@@ -811,6 +883,9 @@ async function openEventForm(id) {
   $('#event-form-page').innerHTML = `
     <h2 class="section-title"><span>${c ? 'Редактировать концерт' : 'Новый концерт'}</span></h2>
     <form id="event-form" class="venue-form">
+      <label>Ссылка на источник (пост/встреча VK)<input type="url" name="source_url" placeholder="https://vk.com/wall-29932250_1524" autocomplete="off"></label>
+      <button type="button" class="pl-btn pl-btn--ghost" id="btn-parse-source">Заполнить из источника</button>
+      <p class="venue-hint" id="parse-note" style="display:none"></p>
       <label>Название<input type="text" name="title" required maxlength="100" value="${esc(c?.title || '')}"></label>
       <div class="venue-form-row">
         <label>Дата<input type="date" name="date" required value="${esc(c?.date || '')}"></label>
@@ -821,6 +896,7 @@ async function openEventForm(id) {
         <label>Цена до, ₽<input type="number" name="price_max" min="0" max="65535" value="${c?.price_max ?? ''}"></label>
       </div>
       ${cityField}
+      ${placeField}
       ${bandField}
       <label>Описание<textarea name="description">${esc(c?.description || '')}</textarea></label>
       <label>Картинка (URL)<input type="text" name="image" value="${esc(c?.image_raw || '')}" placeholder="https://…"></label>
@@ -833,6 +909,26 @@ async function openEventForm(id) {
     </form>`;
   showTab('eventform');
   $('#event-form').addEventListener('submit', ev => submitEventForm(ev, c?.id || null));
+  $('#btn-parse-source')?.addEventListener('click', parseSourceIntoForm);
+  if (vtype !== 'place') {
+    const sel = $('#event-place');
+    const citySel = document.querySelector('#event-form [name="city"]');
+    const fillPlaces = async () => {
+      const keep = sel.dataset.keep || '';
+      const places = await ensurePlaces(citySel ? citySel.value : '');
+      sel.innerHTML = '<option value="">— не указано —</option>' +
+        places.map(p => `<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join('');
+      if (keep) sel.value = keep;
+      sel.dataset.ready = '1';
+    };
+    if (c && c.place_slug) sel.dataset.keep = c.place_slug;
+    sel.value = (c && c.place_slug) || '';
+    citySel?.addEventListener('change', () => {
+      sel.dataset.keep = ''; // город сменили — старая площадка неактуальна
+      fillPlaces();
+    });
+    fillPlaces();
+  }
 }
 
 async function submitEventForm(ev, id) {
@@ -852,7 +948,13 @@ async function submitEventForm(ev, id) {
     is_cancelled: f.get('is_cancelled') === 'on',
   };
   const vtype = entityType();
-  if (vtype !== 'place') body.city = f.get('city') || '';
+  if (vtype !== 'place') {
+    body.city = f.get('city') || '';
+    // Площадку шлём, только когда список заведений успел загрузиться:
+    // без этого пустой селект сбросил бы привязку у редактируемого.
+    const sel = $('#event-place');
+    if (sel && sel.dataset.ready) body.place = f.get('place') || '';
+  }
   if (vtype === 'label') {
     body.band_ids = f.getAll('band_id').map(Number).filter(n => n > 0);
   }

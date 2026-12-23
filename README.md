@@ -39,7 +39,12 @@ permlive — **площадки**, **исполнителя** или **лейб�
   исполнителя, сразу привязывается к нему (`Concert.bands`); у лейбла
   менеджер выбирает исполнителей (`band_ids`), у band/label-концертов
   город задаётся вручную (`city` slug/id) — в афише и админке он
-  показывается в карточке и мета-строке.
+  показывается в карточке и мета-строке. Первой строкой в форме —
+   «Ссылка на источник (пост/встреча VK)»: кнопка заполняет поля из VK
+   (название, дата/время, цены, описание с `[club123|…]`-разметкой,
+   афиша, билеты, ссылка-источник), менеджер правляет и сохраняет; для
+   band/label город по умолчанию берётся из карточки сущности, а по
+   городу подгружается выбор заведений (`place` slug).
 
 ## API
 
@@ -49,7 +54,8 @@ permlive — **площадки**, **исполнителя** или **лейб�
 | GET | `/api/v1/app/by_group/?group=<id или ник>` | публично; витрина по умолчанию для запуска из публики (404 — не настроена) |
 | GET | `/api/v1/app/<slug>/` | публично |
 | GET | `/api/v1/app/<slug>/events/?scope=upcoming\|past&city=<slug>` | публично |
-| GET/POST | `/api/v1/app/<slug>/manage/events/` | менеджер |
+| GET/POST | `/api/v1/app/<slug>/manage/events/` | менеджер; POST/PATCH принимают `place` (slug/id) для band/label |
+| POST | `/api/v1/app/<slug>/manage/parse/` | менеджер; `{url}` — пост/встреча VK → поля формы (title/date/time/price/description/image/tickets/source) |
 | PATCH/DELETE | `/api/v1/app/<slug>/manage/events/<id>/` | менеджер |
 | GET/PATCH | `/api/v1/app/<slug>/manage/entity/` | менеджер |
 
