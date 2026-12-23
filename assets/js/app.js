@@ -836,7 +836,7 @@ function openPlaceForm() {
       <label>Координаты<input type="text" name="coordinates" value="${esc(v.lat != null ? v.lat + ', ' + v.lng : '')}" placeholder="58.011485, 56.181168"></label>
       <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>`
     : isLabel ? `
-      <label>Сайт лейбла<input type="text" name="website" value="${esc(v.link || '')}"></label>
+      <label>Ссылка на сообщество VK<input type="text" name="link" value="${esc(v.link || '')}" placeholder="club123456 или vk.com/…"></label>
       <label>Описание<textarea name="description">${esc(v.description || '')}</textarea></label>`
     : `
       <label>Ссылка (VK/сайт)<input type="text" name="link" value="${esc(v.link || '')}"></label>
@@ -869,7 +869,7 @@ async function submitPlaceForm(ev) {
     coordinates: f.get('coordinates'),
     description: f.get('description'),
   } : type === 'label' ? {
-    website: f.get('website'),
+    link: f.get('link'),
     description: f.get('description'),
   } : {
     link: f.get('link'),
